@@ -64,9 +64,10 @@ export function MessageItem({ message: m, actions, onDownloadAnalysis, onDownloa
         {m.comparison && <ComparisonTable comparison={m.comparison} onDownload={onDownloadComparison} />}
 
         {m.properties.length > 0 && (
-          <div className="flex flex-col gap-2">
+          <div className="@container flex flex-col gap-2">
             {showMap && <FlatMapLazy flats={m.properties} />}
-            <div className="grid gap-3">
+            {/* two cards per row once the chat column is wide enough (32rem+) */}
+            <div className="grid gap-3 @lg:grid-cols-2">
               {cards.map((p, i) => (
                 <PropertyCard key={p.id} number={i + 1} property={p} highlighted={actions.compareIds.has(p.id)}>
                   <AnalyzeButton onClick={() => actions.onAnalyze(p)} disabled={actions.busy} />

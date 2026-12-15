@@ -31,8 +31,13 @@ export function toPins(flats: Property[]): Pin[] {
   });
 }
 
-/** `className` sizes the map (default: 18-20rem high). */
-export function FlatMapLazy({ flats, className }: { flats: Property[]; className?: string }) {
+type Props = {
+  flats: Property[];
+  className?: string; // sizes the map (default: 18-20rem high)
+  scrollZoom?: boolean; // mouse-wheel zoom (off by default: the page scroll should win)
+};
+
+export function FlatMapLazy({ flats, className, scrollZoom }: Props) {
   const pins = useMemo(() => toPins(flats), [flats]);
 
   if (pins.length === 0) {
@@ -45,7 +50,7 @@ export function FlatMapLazy({ flats, className }: { flats: Property[]; className
   }
   return (
     <div className={cn("flex flex-col gap-1", className && "min-h-0 flex-1")}>
-      <FlatMap pins={pins} className={className} />
+      <FlatMap pins={pins} className={className} scrollZoom={scrollZoom} />
       {pins.length < flats.length && (
         <p className="text-xs text-muted-foreground">
           {pins.length} of {flats.length} flats shown; the others have no map location.
