@@ -55,3 +55,24 @@ def test_gives_up_after_retry():
 def test_bad_status_raises():
     with pytest.raises(MLApiError, match="422"):
         client_with(lambda r: httpx.Response(422, text="bad")).recommend(k=0)
+
+
+def test_estimate_sends_only_set_details():
+    seen = {}
+
+    def handler(request):
+        seen["path"], seen["body"] = request.url.path, request.read().decode()
+        return httpx.Response(200, json={"price": 1.2})
+
+    assert client_with(handler).estimate("thane", "kolshet", 2, 650, furnish=None, bath=2) == {"price": 1.2}
+    assert seen["path"] == "/estimate"
+    assert seen["body"] == '{"city":"thane","location":"kolshet","bed":2,"area":650,"bath":2}'
+
+
+def test_estimate_unknown_location_has_suggestions():
+    from src.clients.ml_api import UnknownLocation
+
+    detail = {"message": "No listings for 'andheri'", "suggestions": ["andheri west", "andheri east"]}
+    with pytest.raises(UnknownLocation) as e:
+        client_with(lambda r: httpx.Response(404, json={"detail": detail})).estimate("mumbai", "andheri", 1, 450)
+    assert e.value.suggestions == ["andheri west", "andheri east"]

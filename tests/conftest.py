@@ -3,7 +3,7 @@
 # ===============================
 # Fakes so tests run free, fast and without API keys:
 #   FakeLLM      -> plays back scripted replies instead of calling Claude/Groq
-#   fake_ml      -> replaces the ML API client with canned /recommend results
+#   fake_ml      -> replaces the ML API client with canned /recommend and /estimate results
 #   make_client  -> app with its own temporary database and a FakeLLM
 #   login(client, email) -> signs a user up, returns auth headers
 # ===============================
@@ -15,6 +15,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 import src.graph.tools as tools_module
+from src.clients.ml_api import UnknownLocation
 from src.api.main import create_app
 from src.config import Settings
 from src.graph.workflow import build_graph
@@ -45,8 +46,13 @@ def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
 FLAT = {
     "id": "cardid1", "project_name": "tenx habitat", "location": "pokhran road", "city": "thane",
     "bed": 2.0, "area": 635.0, "price": 1.5, "costpersqft": 23622.0, "furnish": "unfurnished",
-    "status": "ready to move", "ap_pjt_url": "https://example.com/1",
+    "status": "ready to move", "ap_pjt_url": "https://example.com/1", "rent_min": 37.0, "rent_max": 60.0,
 }
+
+ESTIMATE = {"city": "thane", "location": "pokhran road", "price": 1.2, "low": 1.0, "high": 1.4,
+            "price_per_sqft": 18898, "local_price_per_sqft": 20000, "vs_local_pct": -5.5,
+            "vs_local_text": "6% cheaper per sqft than usual here", "compared_listings": 40,
+            "compared_same_bhk": True, "typical_error_pct": 17.9}
 
 
 class FakeML:
@@ -58,8 +64,15 @@ class FakeML:
         self.calls.append(filters)
         if self.result != "default":
             return self.result
-        similar = [{**FLAT, "id": f"cardid{i}", "price": 1.5 - i / 10, "similarity": 0.9} for i in range(2, 4)]
+        similar = [{**FLAT, "id": f"cardid{i}", "price": 1.5 - i / 10, "area": 600 + i * 10, "similarity": 0.9}
+                   for i in range(2, 4)]
         return {"mode": "static", "matches": 42, "input": FLAT, "similar": similar}
+
+    def estimate(self, city, location, bed, area, **details):
+        self.calls.append({"estimate": dict(city=city, location=location, bed=bed, area=area, **details)})
+        if location == "nowhere":
+            raise UnknownLocation("No listings", ["nowhere east", "nowhere west"])
+        return ESTIMATE
 
 
 @pytest.fixture

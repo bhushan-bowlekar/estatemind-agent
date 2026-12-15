@@ -17,7 +17,8 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/llm/provider.py` | `get_llm()`: Claude or Groq, chosen by `LLM_PROVIDER` |
 | `src/llm/prompts.py` | System prompt |
 | `src/clients/ml_api.py` | HTTP client for the ML API (retry for Render cold starts) |
-| `src/graph/tools.py` | `search_properties` tool (calls `/recommend`) |
+| `src/graph/tools.py` | Tools: `search_properties` (`/recommend`), `estimate_price` (`/estimate`), `analyze_property`, `compare_properties` |
+| `src/analysis.py` | Number crunching for the tools: fair/over/underpriced verdict, rent, yield, winners |
 | `src/graph/workflow.py` | LangGraph loop: agent -> tools -> agent, with thread memory |
 | `src/db.py` | Database connection (SQLite locally, Postgres later) |
 | `src/tables.py` | Tables: users, threads, saved_properties |
@@ -48,6 +49,6 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 
 1. Backend skeleton + chat + search tool (done)
 2. Users, saved chats and saved properties (database, login) (done)
-3. Price estimate, analysis, compare, PDF reports
+3. Price estimate, analysis, compare (done); PDF reports next
 4. Next.js website
 5. Docker + deploy (Render / Vercel)

@@ -4,17 +4,34 @@
 #
 # Tools the LLM can call. Each tool returns two things:
 #   content  -> short text the LLM reads (keeps tokens low)
-#   artifact -> full result the website shows as property cards
+#   artifact -> full result the website shows (cards, estimate, analysis, comparison)
+#
+#   search_properties   -> POST /recommend
+#   estimate_price      -> POST /estimate (a flat the user describes)
+#   analyze_property    -> one found flat: asking price vs estimate, rent, yield
+#   compare_properties  -> 2-4 found flats side by side, winner per feature
+#
+# analyze / compare look flats up by id among the flats found earlier in this
+# chat (InjectedState gives the tool the conversation; the LLM never sees it).
 # ===============================
 
-from typing import Literal, Optional
+import json
+from typing import Annotated, Literal, Optional
 
+from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
+from langgraph.prebuilt import InjectedState
 
-from src.clients.ml_api import MLApiError, get_ml_client
+from src.analysis import analyze, compare, estimate_input
+from src.clients.ml_api import MLApiError, UnknownLocation, get_ml_client
 
-# Fields the LLM sees per flat (the website gets all fields via the artifact)
-LLM_FIELDS = ["project_name", "location", "city", "bed", "area", "price", "costpersqft", "furnish", "status"]
+City = Literal["mumbai", "thane", "navi mumbai", "palghar"]
+Furnish = Literal["unfurnished", "semi-furnished", "furnished"]
+
+# Fields the LLM sees per flat (the website gets all fields via the artifact).
+# "id" lets the LLM pass a flat to analyze_property / compare_properties.
+LLM_FIELDS = ["id", "project_name", "location", "city", "bed", "area", "price", "costpersqft", "furnish", "status"]
+UNAVAILABLE = "The property service is unavailable right now ({}). Tell the user to try again in a minute."
 
 
 def _short(flat: dict) -> dict:
@@ -23,10 +40,10 @@ def _short(flat: dict) -> dict:
 
 @tool(response_format="content_and_artifact")
 def search_properties(
-    city: Optional[Literal["mumbai", "thane", "navi mumbai", "palghar"]] = None,
+    city: Optional[City] = None,
     location: Optional[str] = None,
     bed: Optional[int] = None,
-    furnish: Optional[Literal["unfurnished", "semi-furnished", "furnished"]] = None,
+    furnish: Optional[Furnish] = None,
     builder: Optional[str] = None,
     station: Optional[str] = None,
     min_price: Optional[float] = None,
@@ -51,7 +68,7 @@ def search_properties(
     try:
         result = get_ml_client().recommend(**filters)
     except MLApiError as e:
-        return f"The property search service is unavailable right now ({e}).", None
+        return UNAVAILABLE.format(e), None
 
     if result is None:
         return "No flats match these filters.", None
@@ -61,4 +78,101 @@ def search_properties(
     return str(summary), {"filters": {k: v for k, v in filters.items() if v is not None}, "properties": flats}
 
 
-TOOLS = [search_properties]
+# =====================================================
+# ESTIMATE / ANALYZE / COMPARE
+# =====================================================
+@tool(response_format="content_and_artifact")
+def estimate_price(
+    city: City,
+    location: str,
+    bed: int,
+    area: float,
+    furnish: Optional[Furnish] = None,
+    status: Optional[Literal["ready to move", "under construction"]] = None,
+    bath: Optional[int] = None,
+    flat_on_floor: Optional[int] = None,
+    total_floor: Optional[int] = None,
+):
+    """Estimate the fair price of a flat the user describes (not one from the search results).
+
+    Args:
+        city: City name.
+        location: Locality, e.g. "kharghar", "ghodbunder road".
+        bed: Number of bedrooms (BHK).
+        area: Carpet area in sqft (150-12000).
+        furnish: Furnishing status, if the user said it.
+        status: Construction status, if the user said it.
+        bath: Number of bathrooms, if the user said it.
+        flat_on_floor: Floor of the flat (0 = ground), if the user said it.
+        total_floor: Floors in the building, if the user said it.
+    """
+    details = dict(furnish=furnish, status=status, bath=bath, flat_on_floor=flat_on_floor, total_floor=total_floor)
+    try:
+        est = get_ml_client().estimate(city, location, bed, area, **details)
+    except UnknownLocation as e:
+        hint = f" Close matches: {', '.join(e.suggestions)}." if e.suggestions else ""
+        return f"No price data for '{location}' in {city}.{hint} Ask the user which one they mean.", None
+    except MLApiError as e:
+        return UNAVAILABLE.format(e), None
+    return json.dumps(est), {"estimate": est}
+
+
+def flats_in_chat(state: dict) -> dict:
+    """All flats found by searches in this chat, by id."""
+    found = {}
+    for m in state.get("messages", []):
+        if isinstance(m, ToolMessage) and m.artifact and "properties" in m.artifact:
+            found.update({f["id"]: f for f in m.artifact["properties"]})
+    return found
+
+
+def _analyze(flat: dict) -> dict:
+    fields = estimate_input(flat)
+    try:
+        est = get_ml_client().estimate(**fields) if fields else None
+    except UnknownLocation:
+        est = None
+    return analyze(flat, est)
+
+
+@tool(response_format="content_and_artifact")
+def analyze_property(property_id: str, state: Annotated[dict, InjectedState]):
+    """Analyze one flat from the search results: is the asking price fair compared with
+    the model's estimate, expected monthly rent, and gross rental yield.
+
+    Args:
+        property_id: The "id" of a flat from earlier search results in this chat.
+    """
+    flat = flats_in_chat(state).get(property_id)
+    if flat is None:
+        return f"No flat with id {property_id} in this chat. Search first, then use an id from the results.", None
+    try:
+        result = _analyze(flat)
+    except MLApiError as e:
+        return UNAVAILABLE.format(e), None
+    return json.dumps(result), {"analysis": result}
+
+
+@tool(response_format="content_and_artifact")
+def compare_properties(property_ids: list[str], state: Annotated[dict, InjectedState]):
+    """Compare 2 to 4 flats from the search results side by side: price, area, price per
+    sqft, asking price vs estimate, rent and yield, and which flat wins each point.
+
+    Args:
+        property_ids: 2 to 4 "id" values of flats from earlier search results in this chat.
+    """
+    ids = list(dict.fromkeys(property_ids))
+    if not 2 <= len(ids) <= 4:
+        return "Pick 2 to 4 different flats to compare.", None
+    found = flats_in_chat(state)
+    missing = [i for i in ids if i not in found]
+    if missing:
+        return f"These ids are not in this chat's results: {', '.join(missing)}.", None
+    try:
+        result = compare([_analyze(found[i]) for i in ids])
+    except MLApiError as e:
+        return UNAVAILABLE.format(e), None
+    return json.dumps(result), {"comparison": result}
+
+
+TOOLS = [search_properties, estimate_price, analyze_property, compare_properties]

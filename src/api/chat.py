@@ -3,11 +3,12 @@
 # ===============================
 #
 # POST /chat  {message, thread_id?}     (login required)
-#   -> {thread_id, answer, properties, filters}
+#   -> {thread_id, answer, properties, filters, estimate, analysis, comparison}
 #
 # No thread_id: starts a new chat (title = first message).
 # With thread_id: continues that chat; 404 if it is not the user's own.
-# "properties" are the flats the tools found in this turn (property cards).
+# The extra fields are what the tools found in this turn (property cards,
+# price estimate, one-flat analysis, comparison table); null/empty when unused.
 # ===============================
 
 import uuid
@@ -19,7 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from src.db import get_db
-from src.graph.history import search_results
+from src.graph.history import turn_results
 from src.tables import Thread, User, now
 from src.security import get_current_user
 
@@ -36,6 +37,9 @@ class ChatResponse(BaseModel):
     answer: str
     properties: list[dict] = []
     filters: dict = {}
+    estimate: Optional[dict] = None
+    analysis: Optional[dict] = None
+    comparison: Optional[dict] = None
 
 
 def _this_turn(messages: list) -> list:
@@ -70,6 +74,5 @@ def chat(req: ChatRequest, request: Request,
     thread.updated_at = now()
     db.commit()
 
-    properties, filters = search_results(_this_turn(state["messages"]))
     return ChatResponse(thread_id=thread_id, answer=state["messages"][-1].text,
-                        properties=properties, filters=filters)
+                        **turn_results(_this_turn(state["messages"])))
