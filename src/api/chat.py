@@ -6,6 +6,7 @@
 #   -> {thread_id, answer, properties, filters, estimate, analysis, comparison}
 #
 # No thread_id: starts a new chat (title = first message).
+# Too many messages in a short time -> 429 with Retry-After (CHAT_LIMIT per CHAT_LIMIT_WINDOW_S).
 # With thread_id: continues that chat; 404 if it is not the user's own.
 # The extra fields are what the tools found in this turn (property cards,
 # price estimate, one-flat analysis, comparison table); null/empty when unused.
@@ -13,6 +14,7 @@
 # compare them in any chat (they are not stored in the chat's memory).
 # ===============================
 
+import math
 import uuid
 from typing import Optional
 
@@ -54,6 +56,15 @@ def _this_turn(messages: list) -> list:
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest, request: Request,
          user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    wait = request.app.state.chat_limiter.check(str(user.id))
+    if wait:
+        minutes = math.ceil(wait / 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"You've sent a lot of messages. Please wait about {minutes} minute{'s' if minutes > 1 else ''} and try again.",
+            headers={"Retry-After": str(wait)},
+        )
+
     if req.thread_id:
         thread = db.get(Thread, req.thread_id)
         if thread is None or thread.user_id != user.id:
