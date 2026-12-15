@@ -94,7 +94,7 @@ export function SavedView() {
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="text-xl font-semibold">Saved flats</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">Saved flats</h1>
               <p className="text-sm text-muted-foreground">
                 {saved.length} saved · pick 2-{MAX_COMPARE} to compare
               </p>
@@ -107,7 +107,7 @@ export function SavedView() {
 
           {showMap && <FlatMapLazy flats={flats} />}
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 lg:grid-cols-2">
             {saved.map((item, i) => {
               const p = item.property;
               return (

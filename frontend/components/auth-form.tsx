@@ -69,9 +69,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <Card>
+    <Card className="border-white/30 bg-white/95 text-foreground shadow-2xl shadow-black/40 backdrop-blur-xl">
       <CardHeader>
-        <CardTitle>{t.title}</CardTitle>
+        <CardTitle className="text-xl">{t.title}</CardTitle>
         <CardDescription>{t.description}</CardDescription>
       </CardHeader>
       <form onSubmit={onSubmit} noValidate>
@@ -115,7 +115,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </Button>
           <p className="text-sm text-muted-foreground">
             {t.switchText}{" "}
-            <Link href={t.switchHref} className="font-medium text-foreground underline underline-offset-4">
+            <Link href={t.switchHref} className="font-medium text-primary underline underline-offset-4">
               {t.switchLink}
             </Link>
           </p>

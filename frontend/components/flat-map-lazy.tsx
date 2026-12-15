@@ -9,10 +9,11 @@ import { useMemo } from "react";
 
 import type { Pin } from "@/components/flat-map";
 import type { Property } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const FlatMap = dynamic(() => import("@/components/flat-map"), {
   ssr: false,
-  loading: () => <div className="h-72 w-full animate-pulse rounded-xl bg-muted md:h-80" />,
+  loading: () => <div className="h-full min-h-72 w-full animate-pulse rounded-xl bg-muted" />,
 });
 
 // Mumbai region (Mumbai, Thane, Navi Mumbai, Palghar) with room to spare;
@@ -30,7 +31,8 @@ export function toPins(flats: Property[]): Pin[] {
   });
 }
 
-export function FlatMapLazy({ flats }: { flats: Property[] }) {
+/** `className` sizes the map (default: 18-20rem high). */
+export function FlatMapLazy({ flats, className }: { flats: Property[]; className?: string }) {
   const pins = useMemo(() => toPins(flats), [flats]);
 
   if (pins.length === 0) {
@@ -42,8 +44,8 @@ export function FlatMapLazy({ flats }: { flats: Property[] }) {
     );
   }
   return (
-    <div className="flex flex-col gap-1">
-      <FlatMap pins={pins} />
+    <div className={cn("flex flex-col gap-1", className && "min-h-0 flex-1")}>
+      <FlatMap pins={pins} className={className} />
       {pins.length < flats.length && (
         <p className="text-xs text-muted-foreground">
           {pins.length} of {flats.length} flats shown; the others have no map location.

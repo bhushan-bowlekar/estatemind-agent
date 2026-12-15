@@ -13,6 +13,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { safeUrl } from "@/components/property-card";
 import { bhk, crore, flatName, sqft } from "@/lib/format";
 import type { Property } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export type Pin = { property: Property; number: number; lat: number; lng: number };
 
@@ -36,14 +37,14 @@ function FitToPins({ bounds }: { bounds: L.LatLngBounds }) {
   return null;
 }
 
-export default function FlatMap({ pins }: { pins: Pin[] }) {
+export default function FlatMap({ pins, className }: { pins: Pin[]; className?: string }) {
   const bounds = useMemo(() => L.latLngBounds(pins.map((p) => [p.lat, p.lng])), [pins]);
 
   return (
     <MapContainer
       bounds={bounds}
       scrollWheelZoom={false} // page scrolling should not zoom the map
-      className="isolate h-72 w-full rounded-xl border md:h-80"
+      className={cn("isolate h-72 w-full rounded-xl border md:h-80", className)}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
