@@ -29,6 +29,8 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/api/chat.py` | `POST /chat`: message in, answer + property cards out (login required) |
 | `src/api/threads.py` | List, open, rename, delete your chats |
 | `src/api/saved.py` | Save, list, unsave properties |
+| `src/reports/pdf.py` | PDF layouts (reportlab): analysis, comparison |
+| `src/api/reports.py` | `GET /threads/{id}/report?kind=analysis\|comparison`: PDF download |
 | `tests/` | Tests with a fake LLM and fake ML API (no keys, no cost) |
 
 ## Run locally
@@ -49,6 +51,6 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 
 1. Backend skeleton + chat + search tool (done)
 2. Users, saved chats and saved properties (database, login) (done)
-3. Price estimate, analysis, compare (done); PDF reports next
+3. Price estimate, analysis, compare, PDF reports (done)
 4. Next.js website
 5. Docker + deploy (Render / Vercel)
