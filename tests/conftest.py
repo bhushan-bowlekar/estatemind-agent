@@ -1,0 +1,81 @@
+# ===============================
+# tests/conftest.py
+# ===============================
+# Fakes so tests run free, fast and without API keys:
+#   FakeLLM      -> plays back scripted replies instead of calling Claude/Groq
+#   fake_ml      -> replaces the ML API client with canned /recommend results
+# ===============================
+
+import pytest
+from fastapi.testclient import TestClient
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+
+import src.graph.tools as tools_module
+from src.api.main import create_app
+from src.graph.workflow import build_graph
+
+
+class FakeLLM(BaseChatModel):
+    """Returns the scripted replies in order; records what it was sent."""
+
+    replies: list
+    seen: list = []
+
+    @property
+    def _llm_type(self) -> str:
+        return "fake"
+
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.seen.append(messages)
+        return ChatResult(generations=[ChatGeneration(message=self.replies.pop(0))])
+
+
+def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+FLAT = {
+    "id": "cardid1", "project_name": "tenx habitat", "location": "pokhran road", "city": "thane",
+    "bed": 2.0, "area": 635.0, "price": 1.5, "costpersqft": 23622.0, "furnish": "unfurnished",
+    "status": "ready to move", "ap_pjt_url": "https://example.com/1",
+}
+
+
+class FakeML:
+    def __init__(self, result="default"):
+        self.calls = []
+        self.result = result
+
+    def recommend(self, **filters):
+        self.calls.append(filters)
+        if self.result != "default":
+            return self.result
+        similar = [{**FLAT, "id": f"cardid{i}", "price": 1.5 - i / 10, "similarity": 0.9} for i in range(2, 4)]
+        return {"mode": "static", "matches": 42, "input": FLAT, "similar": similar}
+
+
+@pytest.fixture
+def fake_ml(monkeypatch):
+    ml = FakeML()
+    monkeypatch.setattr(tools_module, "get_ml_client", lambda: ml)
+    return ml
+
+
+@pytest.fixture
+def make_client():
+    """make_client(replies) -> TestClient whose agent uses a FakeLLM with those replies."""
+
+    def _make(replies):
+        llm = FakeLLM(replies=list(replies), seen=[])
+        app = create_app()
+        app.state.graph = build_graph(llm)
+        client = TestClient(app)
+        client.llm = llm
+        return client
+
+    return _make
