@@ -28,6 +28,17 @@ function pinIcon(n: number) {
   });
 }
 
+/** Redraw the map when its box changes size (e.g. the side panel is dragged wider). */
+function FollowSize() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 /** Zoom so every pin is visible (and again when the pins change). */
 function FitToPins({ bounds }: { bounds: L.LatLngBounds }) {
   const map = useMap();
@@ -37,13 +48,19 @@ function FitToPins({ bounds }: { bounds: L.LatLngBounds }) {
   return null;
 }
 
-export default function FlatMap({ pins, className }: { pins: Pin[]; className?: string }) {
+type Props = {
+  pins: Pin[];
+  className?: string;
+  scrollZoom?: boolean; // mouse-wheel zoom; off where the map sits inside a scrolling page
+};
+
+export default function FlatMap({ pins, className, scrollZoom = false }: Props) {
   const bounds = useMemo(() => L.latLngBounds(pins.map((p) => [p.lat, p.lng])), [pins]);
 
   return (
     <MapContainer
       bounds={bounds}
-      scrollWheelZoom={false} // page scrolling should not zoom the map
+      scrollWheelZoom={scrollZoom}
       className={cn("isolate h-72 w-full rounded-xl border md:h-80", className)}
     >
       <TileLayer
@@ -51,11 +68,17 @@ export default function FlatMap({ pins, className }: { pins: Pin[]; className?: 
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <FitToPins bounds={bounds} />
+      <FollowSize />
       {pins.map(({ property: p, number, lat, lng }) => {
         const url = safeUrl(p.ap_pjt_url);
         return (
           // number in the key: Leaflet does not update a marker's title after it is made
-          <Marker key={`${p.id}-${number}`} position={[lat, lng]} icon={pinIcon(number)} title={`#${number} ${flatName(p)}`}>
+          <Marker
+            key={`${p.id}-${number}`}
+            position={[lat, lng]}
+            icon={pinIcon(number)}
+            title={`#${number} ${flatName(p)}`}
+          >
             <Popup>
               <div className="flex flex-col gap-0.5 text-sm">
                 <span className="font-semibold">

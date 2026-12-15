@@ -107,7 +107,7 @@ export function SavedView() {
 
           {showMap && <FlatMapLazy flats={flats} />}
 
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {saved.map((item, i) => {
               const p = item.property;
               return (
