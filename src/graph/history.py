@@ -4,32 +4,43 @@
 #
 # Turns the agent's raw message list (user, AI, tool-call, tool-result messages)
 # into what the website needs:
-#   - search_results(messages): flats + filters found by tools in those messages
-#   - to_history(messages):     [{role, text, properties, filters}] for showing a chat
+#   - turn_results(messages): latest result of each kind the tools produced in
+#     those messages -> properties + filters (search), estimate, analysis, comparison
+#   - to_history(messages):   [{role, text, ...results}] for showing a chat
 # ===============================
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+RESULT_KEYS = ["estimate", "analysis", "comparison"]
 
-def search_results(messages: list) -> tuple[list, dict]:
-    """Flats and filters of the latest search in these messages."""
-    properties, filters = [], {}
+
+def empty_results() -> dict:
+    return {"properties": [], "filters": {}, **{k: None for k in RESULT_KEYS}}
+
+
+def turn_results(messages: list) -> dict:
+    """Latest search / estimate / analysis / comparison in these messages."""
+    results = empty_results()
     for m in messages:
-        if isinstance(m, ToolMessage) and m.artifact:
-            properties, filters = m.artifact["properties"], m.artifact["filters"]
-    return properties, filters
+        if not (isinstance(m, ToolMessage) and m.artifact):
+            continue
+        if "properties" in m.artifact:
+            results["properties"], results["filters"] = m.artifact["properties"], m.artifact["filters"]
+        for key in RESULT_KEYS:
+            if key in m.artifact:
+                results[key] = m.artifact[key]
+    return results
 
 
 def to_history(messages: list) -> list[dict]:
-    """User messages and final AI answers, each answer with the flats found for it."""
+    """User messages and final AI answers, each answer with the results found for it."""
     history, since_user = [], []
     for m in messages:
         if isinstance(m, HumanMessage):
-            history.append({"role": "user", "text": m.text, "properties": [], "filters": {}})
+            history.append({"role": "user", "text": m.text, **empty_results()})
             since_user = []
             continue
         since_user.append(m)
         if isinstance(m, AIMessage) and not m.tool_calls and m.text:
-            properties, filters = search_results(since_user)
-            history.append({"role": "assistant", "text": m.text, "properties": properties, "filters": filters})
+            history.append({"role": "assistant", "text": m.text, **turn_results(since_user)})
     return history

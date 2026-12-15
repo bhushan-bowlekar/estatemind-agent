@@ -1,0 +1,112 @@
+# ===============================
+# tests/test_tools.py
+# ===============================
+# estimate_price, analyze_property and compare_properties through POST /chat,
+# with a fake LLM (scripted tool calls) and a fake ML API.
+# ===============================
+
+import json
+
+from langchain_core.messages import AIMessage
+
+from tests.conftest import login, tool_call
+
+SEARCH = tool_call("search_properties", {"city": "thane"}, "call_s")
+
+
+def chat(client, headers, message, thread_id=None):
+    body = {"message": message, **({"thread_id": thread_id} if thread_id else {})}
+    return client.post("/chat", headers=headers, json=body).json()
+
+
+def test_estimate_price(make_client, fake_ml):
+    client = make_client([
+        tool_call("estimate_price", {"city": "thane", "location": "pokhran road", "bed": 2, "area": 650,
+                                     "furnish": "furnished"}),
+        AIMessage("About 1.2 Cr."),
+    ])
+    body = chat(client, login(client), "price of a 2 BHK 650 sqft furnished flat on pokhran road thane?")
+    assert body["estimate"]["price"] == 1.2
+    assert body["properties"] == [] and body["analysis"] is None
+    assert fake_ml.calls[-1]["estimate"]["furnish"] == "furnished"
+    assert fake_ml.calls[-1]["estimate"]["status"] is None  # not given -> typical for the location
+
+
+def test_estimate_unknown_location_gives_suggestions(make_client, fake_ml):
+    client = make_client([
+        tool_call("estimate_price", {"city": "thane", "location": "nowhere", "bed": 2, "area": 650}),
+        AIMessage("Which one do you mean?"),
+    ])
+    body = chat(client, login(client), "price in nowhere")
+    assert body["estimate"] is None
+    tool_text = client.llm.seen[1][-1].content
+    assert "nowhere east" in tool_text and "nowhere west" in tool_text
+
+
+def test_analyze_a_found_flat(make_client, fake_ml):
+    client = make_client([
+        SEARCH, AIMessage("Found 3 flats."),
+        tool_call("analyze_property", {"property_id": "cardid2"}), AIMessage("It's fair."),
+    ])
+    h = login(client)
+    tid = chat(client, h, "flats in thane")["thread_id"]
+    body = chat(client, h, "is the 2nd one a good deal?", tid)
+
+    a = body["analysis"]
+    assert a["id"] == "cardid2" and a["price"] == 1.3
+    assert a["verdict"] == "fair" and a["gross_yield_pct"] > 0
+    assert body["properties"] == []  # no new search this turn
+    est_call = fake_ml.calls[-1]["estimate"]
+    assert (est_call["city"], est_call["location"], est_call["bed"]) == ("thane", "pokhran road", 2)
+
+
+def test_llm_sees_ids_in_search_results(make_client, fake_ml):
+    client = make_client([SEARCH, AIMessage("ok")])
+    chat(client, login(client), "flats in thane")
+    assert "'id': 'cardid2'" in client.llm.seen[1][-1].content
+
+
+def test_analyze_unknown_id(make_client, fake_ml):
+    client = make_client([tool_call("analyze_property", {"property_id": "cardid999"}), AIMessage("Search first.")])
+    body = chat(client, login(client), "analyze cardid999")
+    assert body["analysis"] is None
+    assert "No flat with id cardid999" in client.llm.seen[1][-1].content
+
+
+def test_compare_found_flats(make_client, fake_ml):
+    client = make_client([
+        SEARCH,
+        tool_call("compare_properties", {"property_ids": ["cardid1", "cardid2", "cardid3"]}),
+        AIMessage("cardid3 is cheapest."),
+    ])
+    body = chat(client, login(client), "compare the first three flats in thane")
+    c = body["comparison"]
+    assert [f["id"] for f in c["flats"]] == ["cardid1", "cardid2", "cardid3"]
+    assert c["winners"]["lowest_price"] == "cardid3"   # 1.2 Cr
+    assert c["winners"]["biggest_area"] == "cardid1"   # 635 sqft
+    assert len(body["properties"]) == 3               # the search in the same turn
+    assert json.loads(client.llm.seen[2][-1].content)["winners"]["lowest_price"] == "cardid3"
+
+
+def test_compare_needs_two_to_four_known_flats(make_client, fake_ml):
+    client = make_client([
+        SEARCH,
+        tool_call("compare_properties", {"property_ids": ["cardid1"]}, "c1"),
+        tool_call("compare_properties", {"property_ids": ["cardid1", "nope"]}, "c2"),
+        AIMessage("done"),
+    ])
+    body = chat(client, login(client), "compare")
+    assert body["comparison"] is None
+    assert "2 to 4" in client.llm.seen[2][-1].content
+    assert "nope" in client.llm.seen[3][-1].content
+
+
+def test_history_keeps_analysis(make_client, fake_ml):
+    client = make_client([SEARCH, AIMessage("found"), tool_call("analyze_property", {"property_id": "cardid1"}),
+                          AIMessage("fair")])
+    h = login(client)
+    tid = chat(client, h, "flats in thane")["thread_id"]
+    chat(client, h, "analyze the first", tid)
+    messages = client.get(f"/threads/{tid}", headers=h).json()["messages"]
+    assert messages[1]["analysis"] is None and len(messages[1]["properties"]) == 3
+    assert messages[3]["analysis"]["id"] == "cardid1"
