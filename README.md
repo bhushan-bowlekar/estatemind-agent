@@ -17,7 +17,7 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/llm/provider.py` | `get_llm()`: Claude or Groq, chosen by `LLM_PROVIDER` |
 | `src/llm/prompts.py` | System prompt |
 | `src/clients/ml_api.py` | HTTP client for the ML API (retry for Render cold starts) |
-| `src/graph/tools.py` | Tools: `search_properties` (`/recommend`), `estimate_price` (`/estimate`), `analyze_property`, `compare_properties` |
+| `src/graph/tools.py` | Tools: `search_properties` (`/recommend`), `estimate_price` (`/estimate`), `analyze_property`, `compare_properties`, `list_saved_properties` (saved flats come in through the run config) |
 | `src/analysis.py` | Number crunching for the tools: fair/over/underpriced verdict, rent, yield, winners |
 | `src/graph/workflow.py` | LangGraph loop: agent -> tools -> agent, with thread memory |
 | `src/db.py` | Database connection (SQLite locally, Postgres later) |
@@ -26,7 +26,7 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/graph/history.py` | Agent messages -> chat history with property cards |
 | `src/api/main.py` | FastAPI app, routers, saved chat memory (SQLite checkpointer) |
 | `src/api/auth.py` | `/auth/signup`, `/auth/login`, `/auth/me` |
-| `src/api/chat.py` | `POST /chat`: message in, answer + property cards out (login required) |
+| `src/api/chat.py` | `POST /chat`: message in, answer + property cards out (login required); gives the agent the user's saved flats |
 | `src/api/threads.py` | List, open, rename, delete your chats |
 | `src/api/saved.py` | Save, list, unsave properties |
 | `src/reports/pdf.py` | PDF layouts (reportlab): analysis, comparison |
@@ -37,7 +37,10 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `frontend/app/(auth)/` | Login and signup pages |
 | `frontend/app/(app)/` | Pages behind login (chat, saved) with the sidebar |
 | `frontend/app/(app)/chat/page.tsx` | Chat page: chat list, saved flats, `/chat?thread=<id>` |
-| `frontend/components/chat/` | Conversation, messages, flat cards (Analyze / Compare / Save), estimate, analysis, comparison table, PDF buttons |
+| `frontend/components/chat/` | Conversation, messages, estimate, analysis, comparison table, PDF buttons |
+| `frontend/components/property-card.tsx`, `flat-buttons.tsx`, `compare-tray.tsx` | Flat card, its buttons and the compare tray (chat + saved page) |
+| `frontend/components/saved-view.tsx` | Saved page: map, cards, remove with undo, Analyze / Compare in a new chat (`/chat?ask=...`) |
+| `frontend/components/flat-map.tsx` | Leaflet + OpenStreetMap map with numbered pins (loaded in the browser only) |
 | `frontend/lib/types.ts` | Types matching the backend's JSON |
 | `frontend/lib/format.ts` | Rupees, Cr / lakh, sqft, names |
 
@@ -69,5 +72,5 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 1. Backend skeleton + chat + search tool (done)
 2. Users, saved chats and saved properties (database, login) (done)
 3. Price estimate, analysis, compare, PDF reports (done)
-4. Next.js website (4a login, 4b chat done; 4c saved + map next)
+4. Next.js website: login, chat, saved flats, map (done)
 5. Docker + deploy (Render / Vercel)

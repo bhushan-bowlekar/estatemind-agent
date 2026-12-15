@@ -8,17 +8,21 @@
 #
 #   search_properties   -> POST /recommend
 #   estimate_price      -> POST /estimate (a flat the user describes)
-#   analyze_property    -> one found flat: asking price vs estimate, rent, yield
-#   compare_properties  -> 2-4 found flats side by side, winner per feature
+#   analyze_property    -> one found or saved flat: asking price vs estimate, rent, yield
+#   compare_properties  -> 2-4 found or saved flats side by side, winner per feature
+#   list_saved_properties -> the user's saved flats (so they can be analyzed / compared)
 #
 # analyze / compare look flats up by id among the flats found earlier in this
-# chat (InjectedState gives the tool the conversation; the LLM never sees it).
+# chat (InjectedState gives the tool the conversation) and the user's saved
+# flats (POST /chat puts them in the run config: configurable.saved_flats).
+# The LLM sees neither argument.
 # ===============================
 
 import json
 from typing import Annotated, Literal, Optional
 
 from langchain_core.messages import ToolMessage
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.prebuilt import InjectedState
 
@@ -117,9 +121,14 @@ def estimate_price(
     return json.dumps(est), {"estimate": est}
 
 
-def flats_in_chat(state: dict) -> dict:
-    """All flats found by searches in this chat, by id."""
-    found = {}
+def saved_flats(config: Optional[RunnableConfig]) -> dict:
+    """The user's saved flats by id (given by POST /chat), or {}."""
+    return dict(((config or {}).get("configurable") or {}).get("saved_flats") or {})
+
+
+def flats_in_chat(state: dict, config: Optional[RunnableConfig] = None) -> dict:
+    """Flats the user can point at, by id: saved ones + all found by searches in this chat."""
+    found = saved_flats(config)
     for m in state.get("messages", []):
         if isinstance(m, ToolMessage) and m.artifact and "properties" in m.artifact:
             found.update({f["id"]: f for f in m.artifact["properties"]})
@@ -136,16 +145,17 @@ def _analyze(flat: dict) -> dict:
 
 
 @tool(response_format="content_and_artifact")
-def analyze_property(property_id: str, state: Annotated[dict, InjectedState]):
-    """Analyze one flat from the search results: is the asking price fair compared with
-    the model's estimate, expected monthly rent, and gross rental yield.
+def analyze_property(property_id: str, state: Annotated[dict, InjectedState], config: RunnableConfig):
+    """Analyze one flat from the search results or the user's saved flats: is the asking
+    price fair compared with the model's estimate, expected monthly rent, and gross rental yield.
 
     Args:
-        property_id: The "id" of a flat from earlier search results in this chat.
+        property_id: The "id" of a flat from earlier search results in this chat or from saved flats.
     """
-    flat = flats_in_chat(state).get(property_id)
+    flat = flats_in_chat(state, config).get(property_id)
     if flat is None:
-        return f"No flat with id {property_id} in this chat. Search first, then use an id from the results.", None
+        return (f"No flat with id {property_id} in this chat or in saved flats. "
+                "Search first, then use an id from the results."), None
     try:
         result = _analyze(flat)
     except MLApiError as e:
@@ -154,20 +164,20 @@ def analyze_property(property_id: str, state: Annotated[dict, InjectedState]):
 
 
 @tool(response_format="content_and_artifact")
-def compare_properties(property_ids: list[str], state: Annotated[dict, InjectedState]):
-    """Compare 2 to 4 flats from the search results side by side: price, area, price per
-    sqft, asking price vs estimate, rent and yield, and which flat wins each point.
+def compare_properties(property_ids: list[str], state: Annotated[dict, InjectedState], config: RunnableConfig):
+    """Compare 2 to 4 flats (from the search results and/or saved flats) side by side: price,
+    area, price per sqft, asking price vs estimate, rent and yield, and which flat wins each point.
 
     Args:
-        property_ids: 2 to 4 "id" values of flats from earlier search results in this chat.
+        property_ids: 2 to 4 "id" values of flats from earlier search results in this chat or saved flats.
     """
     ids = list(dict.fromkeys(property_ids))
     if not 2 <= len(ids) <= 4:
         return "Pick 2 to 4 different flats to compare.", None
-    found = flats_in_chat(state)
+    found = flats_in_chat(state, config)
     missing = [i for i in ids if i not in found]
     if missing:
-        return f"These ids are not in this chat's results: {', '.join(missing)}.", None
+        return f"These ids are not in this chat's results or saved flats: {', '.join(missing)}.", None
     try:
         result = compare([_analyze(found[i]) for i in ids])
     except MLApiError as e:
@@ -175,4 +185,15 @@ def compare_properties(property_ids: list[str], state: Annotated[dict, InjectedS
     return json.dumps(result), {"comparison": result}
 
 
-TOOLS = [search_properties, estimate_price, analyze_property, compare_properties]
+@tool(response_format="content_and_artifact")
+def list_saved_properties(config: RunnableConfig):
+    """List the flats the user saved (with their ids), e.g. for "compare my saved flats"
+    or "what did I save?"."""
+    flats = list(saved_flats(config).values())
+    if not flats:
+        return "The user has no saved flats yet. They can save flats from the search results.", None
+    summary = {"saved": len(flats), "flats": [_short(f) for f in flats]}
+    return str(summary), {"filters": {"saved": True}, "properties": flats}
+
+
+TOOLS = [search_properties, estimate_price, analyze_property, compare_properties, list_saved_properties]

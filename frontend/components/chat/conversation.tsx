@@ -6,23 +6,23 @@
 //   - existing chat: loads its messages from GET /threads/{id}
 //   - new chat: the first answer creates the thread; the page then moves to /chat?thread=<id>
 //   - failed answer (e.g. 502): the question is taken back and shown with a Retry button
+//   - autoAsk (from /chat?ask=..., e.g. the saved page's Analyze button): sent once on open
 
-import { AlertCircleIcon, RotateCwIcon, ScaleIcon, XIcon } from "lucide-react";
+import { AlertCircleIcon, RotateCwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ChatInput } from "@/components/chat/chat-input";
 import { type CardActions, MessageItem } from "@/components/chat/message-item";
+import { analyzeMessage, CompareTray, compareMessage, toggleIn } from "@/components/compare-tray";
+import { MAX_COMPARE } from "@/components/flat-buttons";
 import { Thinking } from "@/components/chat/thinking";
 import { Spinner } from "@/components/spinner";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { flatName, title } from "@/lib/format";
 import type { Message, Property, ReportKind } from "@/lib/types";
-
-const MAX_COMPARE = 4;
 
 const EXAMPLES = [
   "2 BHK in Thane under 1.5 Cr",
@@ -36,6 +36,8 @@ const blank = { properties: [], filters: {}, estimate: null, analysis: null, com
 type Props = {
   threadId: string | null;
   initialMessages: Message[] | null; // given when the page already has them (just created)
+  autoAsk?: string | null; // question to send as soon as the chat opens
+  onAutoAsked?: () => void; // e.g. remove ?ask= from the URL so a reload does not ask again
   savedIds: Set<string>;
   onToggleSave: (p: Property) => void;
   onCreated: (threadId: string, messages: Message[]) => void;
@@ -47,7 +49,16 @@ function lastWith(messages: Message[], kind: ReportKind): number {
   return messages.findLastIndex((m) => m[kind] !== null);
 }
 
-export function Conversation({ threadId, initialMessages, savedIds, onToggleSave, onCreated, onAnswered }: Props) {
+export function Conversation({
+  threadId,
+  initialMessages,
+  autoAsk,
+  onAutoAsked,
+  savedIds,
+  onToggleSave,
+  onCreated,
+  onAnswered,
+}: Props) {
   const { user } = useAuth();
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>(initialMessages ?? []);
@@ -56,6 +67,7 @@ export function Conversation({ threadId, initialMessages, savedIds, onToggleSave
   const [failed, setFailed] = useState<{ text: string; error: string } | null>(null);
   const [compare, setCompare] = useState<Property[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
+  const autoAsked = useRef(false); // dev mode runs effects twice; ask only once
 
   // load an existing chat
   useEffect(() => {
@@ -74,6 +86,17 @@ export function Conversation({ threadId, initialMessages, savedIds, onToggleSave
       cancelled = true;
     };
   }, [threadId, initialMessages, router]);
+
+  // question handed over in the URL (saved page -> "Analyze" / "Compare")
+  const askNow = useEffectEvent((text: string) => {
+    onAutoAsked?.();
+    send(text);
+  });
+  useEffect(() => {
+    if (!autoAsk || autoAsked.current) return;
+    autoAsked.current = true;
+    askNow(autoAsk);
+  }, [autoAsk]);
 
   // keep the newest message in view
   useEffect(() => {
@@ -108,19 +131,10 @@ export function Conversation({ threadId, initialMessages, savedIds, onToggleSave
     }
   }
 
-  function toggleCompare(p: Property) {
-    setCompare((list) =>
-      list.some((x) => x.id === p.id)
-        ? list.filter((x) => x.id !== p.id)
-        : list.length < MAX_COMPARE
-          ? [...list, p]
-          : list,
-    );
-  }
+  const toggleCompare = (p: Property) => setCompare((list) => toggleIn(list, p, MAX_COMPARE));
 
   function runCompare() {
-    const names = compare.map((p) => `${flatName(p)} (id ${p.id})`).join(", ");
-    send(`Compare these flats: ${names}`);
+    send(compareMessage(compare));
     setCompare([]);
   }
 
@@ -133,9 +147,7 @@ export function Conversation({ threadId, initialMessages, savedIds, onToggleSave
     savedIds,
     compareIds: new Set(compare.map((p) => p.id)),
     compareFull: compare.length >= MAX_COMPARE,
-    // flatName already says the place when there is no project name
-    onAnalyze: (p) =>
-      send(`Analyze ${flatName(p)}${p.project_name && p.location ? ` in ${title(p.location)}` : ""} (id ${p.id})`),
+    onAnalyze: (p) => send(analyzeMessage(p)),
     onToggleSave,
     onToggleCompare: toggleCompare,
   };
@@ -194,32 +206,13 @@ export function Conversation({ threadId, initialMessages, savedIds, onToggleSave
 
       <div className="border-t bg-background">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-3">
-          {compare.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-              <ScaleIcon className="size-4 text-muted-foreground" />
-              {compare.map((p) => (
-                <span key={p.id} className="flex items-center gap-1 rounded-md bg-background px-2 py-0.5 text-xs">
-                  {flatName(p)}
-                  <button
-                    type="button"
-                    onClick={() => toggleCompare(p)}
-                    aria-label={`Remove ${flatName(p)} from compare`}
-                    className="text-muted-foreground hover:text-foreground"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                </span>
-              ))}
-              <div className="ml-auto flex gap-1">
-                <Button size="sm" variant="ghost" onClick={() => setCompare([])}>
-                  Clear
-                </Button>
-                <Button size="sm" onClick={runCompare} disabled={busy || compare.length < 2}>
-                  Compare {compare.length}
-                </Button>
-              </div>
-            </div>
-          )}
+          <CompareTray
+            flats={compare}
+            busy={busy}
+            onRemove={toggleCompare}
+            onClear={() => setCompare([])}
+            onCompare={runCompare}
+          />
           <ChatInput busy={busy} onSend={send} />
         </div>
       </div>

@@ -2,6 +2,7 @@
 
 // /chat               -> new chat
 // /chat?thread=<id>   -> that chat (so a reload or a shared tab reopens it)
+// /chat?ask=<text>    -> new chat that asks <text> right away (used by the saved page)
 //
 // Holds what lives across chats: the chat list and which flats are saved.
 // The conversation itself is in components/chat/conversation.tsx.
@@ -24,7 +25,9 @@ function errorText(err: unknown, fallback: string) {
 }
 
 function ChatPage() {
-  const threadId = useSearchParams().get("thread");
+  const params = useSearchParams();
+  const threadId = params.get("thread");
+  const ask = threadId ? null : params.get("ask");
   const router = useRouter();
   const [threads, setThreads] = useState<Thread[] | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
@@ -118,6 +121,8 @@ function ChatPage() {
           key={threadId ?? "new"}
           threadId={threadId}
           initialMessages={initial}
+          autoAsk={ask}
+          onAutoAsked={() => router.replace("/chat")}
           savedIds={savedIds}
           onToggleSave={toggleSave}
           onCreated={(id, messages) => {

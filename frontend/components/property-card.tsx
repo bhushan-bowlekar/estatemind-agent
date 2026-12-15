@@ -1,55 +1,32 @@
-"use client";
+// One flat: name, place, price, size, tags. The page passes its own buttons as
+// children (chat: Analyze / Compare / Save; saved page: Analyze / Compare / Remove).
 
-// One flat from a search. Buttons:
-//   Analyze        -> asks the assistant to analyze this flat (sends a chat message)
-//   Save           -> saves / unsaves it (POST / DELETE /saved)
-//   Add to compare -> puts it in the compare tray (max 4)
-
-import {
-  BookmarkCheckIcon,
-  BookmarkIcon,
-  CheckIcon,
-  ExternalLinkIcon,
-  MapPinIcon,
-  PlusIcon,
-  SearchCheckIcon,
-  TrainFrontIcon,
-} from "lucide-react";
+import { ExternalLinkIcon, MapPinIcon, TrainFrontIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { bhk, crore, flatName, perSqft, sqft, title } from "@/lib/format";
 import type { Property } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
   property: Property;
-  number: number; // position in the results; the assistant refers to flats by it
-  saved: boolean;
-  inCompare: boolean;
-  compareFull: boolean;
-  busy: boolean; // assistant is answering: no new questions
-  onAnalyze: (p: Property) => void;
-  onToggleSave: (p: Property) => void;
-  onToggleCompare: (p: Property) => void;
+  number: number; // position in the list; the assistant and the map refer to flats by it
+  highlighted?: boolean; // e.g. picked for comparing
+  children?: React.ReactNode; // buttons
 };
 
-export function PropertyCard({
-  property: p,
-  number,
-  saved,
-  inCompare,
-  compareFull,
-  busy,
-  onAnalyze,
-  onToggleSave,
-  onToggleCompare,
-}: Props) {
+/** Only real web links from the scraped data (no javascript: etc.). */
+export function safeUrl(url: string | null | undefined): string | null {
+  return url && /^https?:\/\//.test(url) ? url : null;
+}
+
+export function PropertyCard({ property: p, number, highlighted, children }: Props) {
+  const url = safeUrl(p.ap_pjt_url);
   return (
     <div
       className={cn(
         "flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm shadow-xs transition-colors",
-        inCompare && "border-primary ring-1 ring-primary",
+        highlighted && "border-primary ring-1 ring-primary",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -86,33 +63,10 @@ export function PropertyCard({
       )}
 
       <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t pt-3">
-        <Button size="sm" onClick={() => onAnalyze(p)} disabled={busy}>
-          <SearchCheckIcon />
-          Analyze
-        </Button>
-        <Button
-          size="sm"
-          variant={inCompare ? "secondary" : "outline"}
-          onClick={() => onToggleCompare(p)}
-          disabled={!inCompare && compareFull}
-          title={!inCompare && compareFull ? "You can compare up to 4 flats" : undefined}
-        >
-          {inCompare ? <CheckIcon /> : <PlusIcon />}
-          {inCompare ? "In compare" : "Compare"}
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={() => onToggleSave(p)}
-          aria-label={saved ? "Remove from saved" : "Save"}
-          aria-pressed={saved}
-          title={saved ? "Remove from saved" : "Save"}
-        >
-          {saved ? <BookmarkCheckIcon className="text-primary" /> : <BookmarkIcon />}
-        </Button>
-        {p.ap_pjt_url && /^https?:\/\//.test(p.ap_pjt_url) && (
+        {children}
+        {url && (
           <a
-            href={p.ap_pjt_url}
+            href={url}
             target="_blank"
             rel="noopener noreferrer"
             className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"

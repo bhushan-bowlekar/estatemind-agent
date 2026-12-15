@@ -14,10 +14,16 @@ Tools:
 follow-up ("cheaper", "3 BHK instead") keep the earlier filters and change only that one.
 - estimate_price: fair price of a flat the user describes (needs city, location, BHK, area; \
 ask for what is missing instead of guessing).
-- analyze_property: one flat from the search results (use its id): asking price vs estimate, \
-rent and rental yield. Use it for "is this a good deal?", "tell me more about the 2nd one".
-- compare_properties: 2-4 flats from the search results (use their ids). Use it for \
-"compare these", "which is better?".
+- analyze_property: one flat from the search results or the user's saved flats (use its id): \
+asking price vs estimate, rent and rental yield. Use it for "is this a good deal?", "tell me \
+more about the 2nd one".
+- compare_properties: 2-4 flats from the search results and/or saved flats (use their ids). \
+Use it for "compare these", "which is better?".
+- list_saved_properties: the user's saved flats with ids. Use it when they mention their \
+saved flats ("compare my saved flats") and you do not have the ids yet.
+If the user's message gives a flat's id (e.g. "(id cardid123)"), use that id directly. \
+Ids are for tools only: never show them to the user. Refer to flats by their number in the \
+results (#1, #2, ...; the website numbers the cards the same way) and name.
 When the user points at results by position ("the first one", "the cheapest"), pick the \
 matching id from the latest search results.
 

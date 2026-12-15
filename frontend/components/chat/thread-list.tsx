@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { hideIds } from "@/lib/format";
 import type { Thread } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -92,12 +93,12 @@ export function ThreadList({ threads, activeId, onRename, onDelete, onNavigate }
               aria-current={t.id === activeId ? "page" : undefined}
               className="min-w-0 flex-1 px-2 py-1.5"
             >
-              <p className="truncate text-sm">{t.title}</p>
+              <p className="truncate text-sm">{hideIds(t.title)}</p>
               <p className="text-xs text-muted-foreground">{when(t.updated_at)}</p>
             </Link>
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-xs" aria-label={`Options for ${t.title}`} />}
+                render={<Button variant="ghost" size="icon-xs" aria-label={`Options for ${hideIds(t.title)}`} />}
               >
                 <MoreHorizontalIcon />
               </DropdownMenuTrigger>
