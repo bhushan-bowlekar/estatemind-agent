@@ -32,6 +32,10 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/reports/pdf.py` | PDF layouts (reportlab): analysis, comparison |
 | `src/api/reports.py` | `GET /threads/{id}/report?kind=analysis\|comparison`: PDF download |
 | `tests/` | Tests with a fake LLM and fake ML API (no keys, no cost) |
+| `frontend/lib/api.ts` | Website: calls the backend, keeps the login token, turns errors into messages |
+| `frontend/lib/auth.tsx` | Website: who is logged in (`useAuth`), login, signup, logout |
+| `frontend/app/(auth)/` | Login and signup pages |
+| `frontend/app/(app)/` | Pages behind login (chat, saved) with the sidebar |
 
 ## Run locally
 
@@ -43,6 +47,15 @@ uvicorn src.api.main:app --reload   # http://localhost:8000/docs
 pytest tests -v
 ```
 
+Website (Next.js, needs Node 20+), in a second terminal:
+
+```bash
+cd frontend
+npm install
+copy .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:8000
+npm run dev                    # http://localhost:3000
+```
+
 ## Switch the LLM
 
 In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restart.
@@ -52,5 +65,5 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 1. Backend skeleton + chat + search tool (done)
 2. Users, saved chats and saved properties (database, login) (done)
 3. Price estimate, analysis, compare, PDF reports (done)
-4. Next.js website
+4. Next.js website (4a login done; 4b chat, 4c saved + map next)
 5. Docker + deploy (Render / Vercel)
