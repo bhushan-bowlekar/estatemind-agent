@@ -1,0 +1,48 @@
+# ===============================
+# docker-compose.yml: the whole app on your PC, like when deployed
+# ===============================
+#   docker compose up --build      -> website http://localhost:3000, API http://localhost:8000/docs
+#   docker compose down            (add -v to also delete the database)
+#
+# Postgres here stands in for Neon. The LLM keys come from .env (never committed).
+# ===============================
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: estatemind
+      POSTGRES_PASSWORD: estatemind # local only
+      POSTGRES_DB: estatemind
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estatemind -d estatemind"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: .
+    env_file: .env # LLM_PROVIDER, GROQ_API_KEY / ANTHROPIC_API_KEY, JWT_SECRET
+    environment:
+      DATABASE_URL: postgresql://estatemind:estatemind@db:5432/estatemind
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000 # the browser calls the API on your PC
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

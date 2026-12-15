@@ -1,12 +1,15 @@
 "use client";
 
 // Login / signup pages: centered card. Already logged in -> go to the chat.
+// Also wakes the backend: on Render's free plan it sleeps after 15 minutes idle
+// and needs up to a minute to start, so start it while the person types.
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { Brand } from "@/components/brand";
 import { Spinner } from "@/components/spinner";
+import { API_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +19,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (status === "in") router.replace("/chat");
   }, [status, router]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/health`).catch(() => {}); // only to wake it; the answer is not needed
+  }, []);
 
   if (status !== "out") return <Spinner />;
 

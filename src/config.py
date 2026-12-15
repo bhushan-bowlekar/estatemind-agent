@@ -7,12 +7,16 @@
 # Switch the LLM with one line in .env:
 #   LLM_PROVIDER=claude   (needs ANTHROPIC_API_KEY)
 #   LLM_PROVIDER=groq     (needs GROQ_API_KEY, free tier)
+#
+# Locally everything works with defaults (SQLite). Deployed (Render), set
+# DATABASE_URL to Postgres (Neon); then JWT_SECRET is required.
 # ===============================
 
 from functools import lru_cache
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -30,9 +34,10 @@ class Settings(BaseSettings):
     ml_api_timeout: float = 90.0  # Render free tier can take ~1 min to wake up
 
     # ---------- Database ----------
-    # users, threads, saved properties (SQLite locally; a Postgres URL when deployed)
+    # users, threads, saved properties. SQLite locally; a postgresql:// URL when deployed
+    # (then the chat memory is stored in the same Postgres database too).
     database_url: str = "sqlite:///data/app.db"
-    # chat messages saved by LangGraph, so threads survive restarts
+    # chat messages saved by LangGraph (SQLite only), so threads survive restarts
     checkpoint_db: str = "data/checkpoints.db"
 
     # ---------- Login ----------
@@ -42,7 +47,33 @@ class Settings(BaseSettings):
     jwt_expire_days: int = 7
 
     # ---------- Website ----------
-    cors_origins: list[str] = ["http://localhost:3000"]
+    # Comma-separated in env: CORS_ORIGINS=https://a.vercel.app,http://localhost:3000
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    # Optional regex, e.g. for Vercel preview links: https://estatemind-.*\.vercel\.app
+    cors_origin_regex: Optional[str] = None
+
+    # ---------- Limits ----------
+    # Messages per user per window (protects the LLM key / free quota). 0 = no limit.
+    chat_limit: int = 20
+    chat_limit_window_s: int = 600
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def split_origins(cls, v):
+        if isinstance(v, str):
+            return [o.strip().rstrip("/") for o in v.split(",") if o.strip()]
+        return v
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.database_url.startswith(("postgres://", "postgresql"))
+
+    @model_validator(mode="after")
+    def production_needs_secret(self):
+        # Postgres = deployed: a random secret would log everyone out on each restart
+        if self.is_postgres and len(self.jwt_secret or "") < 32:
+            raise ValueError("JWT_SECRET (32+ characters) is required when DATABASE_URL is Postgres")
+        return self
 
 
 @lru_cache

@@ -20,11 +20,13 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/graph/tools.py` | Tools: `search_properties` (`/recommend`), `estimate_price` (`/estimate`), `analyze_property`, `compare_properties`, `list_saved_properties` (saved flats come in through the run config) |
 | `src/analysis.py` | Number crunching for the tools: fair/over/underpriced verdict, rent, yield, winners |
 | `src/graph/workflow.py` | LangGraph loop: agent -> tools -> agent, with thread memory |
-| `src/db.py` | Database connection (SQLite locally, Postgres later) |
+| `src/db.py` | Database connection (SQLite locally, Postgres when deployed) |
 | `src/tables.py` | Tables: users, threads, saved_properties |
 | `src/security.py` | Password hashing (bcrypt), login tokens (JWT), current user |
 | `src/graph/history.py` | Agent messages -> chat history with property cards |
-| `src/api/main.py` | FastAPI app, routers, saved chat memory (SQLite checkpointer) |
+| `src/api/main.py` | FastAPI app, routers, CORS, chat memory set up at startup |
+| `src/checkpoint.py` | LangGraph chat memory: SQLite file locally, Postgres when deployed |
+| `src/ratelimit.py` | Messages per user per 10 minutes on `/chat` (protects the LLM quota) |
 | `src/api/auth.py` | `/auth/signup`, `/auth/login`, `/auth/me` |
 | `src/api/chat.py` | `POST /chat`: message in, answer + property cards out (login required); gives the agent the user's saved flats |
 | `src/api/threads.py` | List, open, rename, delete your chats |
@@ -48,7 +50,7 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 
 ```bash
 python -m venv myenv && myenv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # app + tests (Docker uses requirements.txt)
 copy .env.example .env        # add GROQ_API_KEY / ANTHROPIC_API_KEY and JWT_SECRET
 uvicorn src.api.main:app --reload   # http://localhost:8000/docs
 pytest tests -v
@@ -63,6 +65,31 @@ copy .env.example .env.local   # NEXT_PUBLIC_API_URL=http://localhost:8000
 npm run dev                    # http://localhost:3000
 ```
 
+## Run everything in Docker
+
+Postgres + API + website, like when deployed (needs Docker Desktop and a `.env` with the LLM key and `JWT_SECRET`):
+
+```bash
+docker compose up --build    # website http://localhost:3000, API http://localhost:8000/docs
+docker compose down          # add -v to delete the database too
+```
+
+Postgres tests (CI runs them; they wipe the database, so its name must contain "test"):
+
+```bash
+docker run -d --name pg-test -p 5433:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=estatemind_test postgres:17-alpine
+set TEST_POSTGRES_URL=postgresql://postgres:test@localhost:5433/estatemind_test
+pytest tests -v
+```
+
+## Deploy
+
+| Part | Where | Settings |
+|---|---|---|
+| Database | Neon (free Postgres) | copy the connection string (pooling off) |
+| API | Render web service from `Dockerfile`, health check `/health` | `DATABASE_URL`, `JWT_SECRET`, `LLM_PROVIDER`, `GROQ_API_KEY` / `ANTHROPIC_API_KEY`, `CORS_ORIGINS` |
+| Website | Vercel, root directory `frontend` | `NEXT_PUBLIC_API_URL` = the Render URL |
+
 ## Switch the LLM
 
 In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restart.
@@ -73,4 +100,4 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 2. Users, saved chats and saved properties (database, login) (done)
 3. Price estimate, analysis, compare, PDF reports (done)
 4. Next.js website: login, chat, saved flats, map (done)
-5. Docker + deploy (Render / Vercel)
+5. Docker + Postgres (done), deploy: Neon + Render + Vercel
