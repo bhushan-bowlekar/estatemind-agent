@@ -1,57 +1,46 @@
-estatemind-agent
-==============================
+# EstateMind Agent
 
-AI property assistant : a LangGraph agent (Claude/Groq) that searches, prices and compares flats using ML APIs, with a Next.js web app.
+AI property assistant for Mumbai: a LangGraph agent (Claude/Groq) that searches, prices and compares flats using ML APIs, with a Next.js web app.
 
-Project Organization
-------------
+```
+Website (Next.js, later)  ->  this backend (FastAPI + LangGraph)  ->  ML API (rebuild_estatemind_copilot on Render)
+                                                                       /recommend, /predict
+```
 
-    ├── LICENSE
-    ├── Makefile           <- Makefile with commands like `make data` or `make train`
-    ├── README.md          <- The top-level README for developers using this project.
-    ├── data
-    │   ├── external       <- Data from third party sources.
-    │   ├── interim        <- Intermediate data that has been transformed.
-    │   ├── processed      <- The final, canonical data sets for modeling.
-    │   └── raw            <- The original, immutable data dump.
-    │
-    ├── docs               <- A default Sphinx project; see sphinx-doc.org for details
-    │
-    ├── models             <- Trained and serialized models, model predictions, or model summaries
-    │
-    ├── notebooks          <- Jupyter notebooks. Naming convention is a number (for ordering),
-    │                         the creator's initials, and a short `-` delimited description, e.g.
-    │                         `1.0-jqp-initial-data-exploration`.
-    │
-    ├── references         <- Data dictionaries, manuals, and all other explanatory materials.
-    │
-    ├── reports            <- Generated analysis as HTML, PDF, LaTeX, etc.
-    │   └── figures        <- Generated graphics and figures to be used in reporting
-    │
-    ├── requirements.txt   <- The requirements file for reproducing the analysis environment, e.g.
-    │                         generated with `pip freeze > requirements.txt`
-    │
-    ├── setup.py           <- makes project pip installable (pip install -e .) so src can be imported
-    ├── src                <- Source code for use in this project.
-    │   ├── __init__.py    <- Makes src a Python module
-    │   │
-    │   ├── data           <- Scripts to download or generate data
-    │   │   └── make_dataset.py
-    │   │
-    │   ├── features       <- Scripts to turn raw data into features for modeling
-    │   │   └── build_features.py
-    │   │
-    │   ├── models         <- Scripts to train models and then use trained models to make
-    │   │   │                 predictions
-    │   │   ├── predict_model.py
-    │   │   └── train_model.py
-    │   │
-    │   └── visualization  <- Scripts to create exploratory and results oriented visualizations
-    │       └── visualize.py
-    │
-    └── tox.ini            <- tox file with settings for running tox; see tox.readthedocs.io
+This repo has no ML models. The agent calls the ML API over HTTP.
 
+## Files
 
---------
+| File | What it does |
+|---|---|
+| `src/config.py` | All settings from `.env` (LLM provider, keys, ML API URL) |
+| `src/llm/provider.py` | `get_llm()`: Claude or Groq, chosen by `LLM_PROVIDER` |
+| `src/llm/prompts.py` | System prompt |
+| `src/clients/ml_api.py` | HTTP client for the ML API (retry for Render cold starts) |
+| `src/graph/tools.py` | `search_properties` tool (calls `/recommend`) |
+| `src/graph/workflow.py` | LangGraph loop: agent -> tools -> agent, with thread memory |
+| `src/api/main.py` | FastAPI app (`/health`) |
+| `src/api/chat.py` | `POST /chat`: message in, answer + property cards out |
+| `tests/` | Tests with a fake LLM and fake ML API (no keys, no cost) |
 
-<p><small>Project based on the <a target="_blank" href="https://drivendata.github.io/cookiecutter-data-science/">cookiecutter data science project template</a>. #cookiecutterdatascience</small></p>
+## Run locally
+
+```bash
+python -m venv myenv && myenv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env        # add GROQ_API_KEY and/or ANTHROPIC_API_KEY
+uvicorn src.api.main:app --reload   # http://localhost:8000/docs
+pytest tests -v
+```
+
+## Switch the LLM
+
+In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restart.
+
+## Roadmap
+
+1. Backend skeleton + chat + search tool (done)
+2. Users, saved chats and saved properties (database, login)
+3. Price estimate, analysis, compare, PDF reports
+4. Next.js website
+5. Docker + deploy (Render / Vercel)
