@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["claude", "groq"] = "claude"
     claude_model: str = "claude-opus-5-5"
     groq_model: str = "openai/gpt-oss-120b"
+    groq_fallback_model: Optional[str] = "openai/gpt-oss-20b"  # used when groq_model hits a rate limit; "" = off
     anthropic_api_key: Optional[str] = None
     groq_api_key: Optional[str] = None
 

@@ -8,6 +8,8 @@
 #   7. login required; other users' threads are 404; failed LLM call saves no chat
 # ===============================
 
+import json
+
 from langchain_core.messages import AIMessage
 
 from src.clients.ml_api import MLApiError
@@ -47,7 +49,7 @@ def test_llm_sees_short_tool_result(make_client, fake_ml):
     client = make_client([tool_call("search_properties", {"city": "thane"}), AIMessage("ok")])
     client.post("/chat", headers=login(client), json={"message": "flats in thane"})
     tool_msg = client.llm.seen[1][-1]  # what the LLM read after the tool ran
-    assert "'matches': 42" in tool_msg.content
+    assert json.loads(tool_msg.content)["matches"] == 42
     assert "ap_pjt_url" not in tool_msg.content  # full fields go to the website only
 
 
