@@ -33,10 +33,10 @@ export function ResultCard({ icon: Icon, heading, sub, onDownload, children }: P
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm shadow-xs">
+    <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 text-sm shadow-xs">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
             <Icon className="size-4" />
           </span>
           <div className="min-w-0">

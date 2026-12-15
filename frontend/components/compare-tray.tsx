@@ -17,10 +17,10 @@ type Props = {
 export function CompareTray({ flats, busy, onRemove, onClear, onCompare }: Props) {
   if (flats.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-      <ScaleIcon className="size-4 text-muted-foreground" />
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-accent/50 px-3 py-2 text-sm">
+      <ScaleIcon className="size-4 text-primary" />
       {flats.map((p) => (
-        <span key={p.id} className="flex items-center gap-1 rounded-md bg-background px-2 py-0.5 text-xs">
+        <span key={p.id} className="flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-xs">
           {flatName(p)}
           <button
             type="button"

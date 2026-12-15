@@ -22,7 +22,7 @@ export function ChatInput({ busy, onSend }: { busy: boolean; onSend: (text: stri
 
   return (
     <form
-      className="flex items-end gap-2 rounded-xl border bg-background p-2 shadow-xs focus-within:ring-2 focus-within:ring-ring/30"
+      className="flex items-end gap-2 rounded-2xl border bg-card p-2 pl-3 shadow-md shadow-emerald-950/5 transition-shadow focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -37,13 +37,13 @@ export function ChatInput({ busy, onSend }: { busy: boolean; onSend: (text: stri
             submit();
           }
         }}
-        placeholder="Ask about flats, prices or areas..."
+        placeholder="Ask anything about flats, prices or areas..."
         aria-label="Message"
         maxLength={MAX}
         rows={1}
         className="max-h-40 min-h-9 resize-none border-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
-      <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label="Send">
+      <Button type="submit" size="icon-lg" className="rounded-xl" disabled={busy || !text.trim()} aria-label="Send">
         <ArrowUpIcon />
       </Button>
     </form>

@@ -1,9 +1,11 @@
 "use client";
 
-// The user's past chats: open, rename, delete, start a new one.
+// The user's past chats: search, open, rename, delete.
+// Shown in the dark sidebar (tone="sidebar") and in the "Chats" dialog on phones.
 
-import { MoreHorizontalIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { MoreHorizontalIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -23,15 +25,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { hideIds } from "@/lib/format";
+import { useThreads } from "@/lib/threads";
 import type { Thread } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  threads: Thread[] | null; // null = still loading
   activeId: string | null;
-  onRename: (id: string, title: string) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
   onNavigate?: () => void; // e.g. close the mobile dialog after picking a chat
+  tone?: "sidebar" | "plain";
 };
 
 /** "Today", "Yesterday", "3 days ago", or a date. */
@@ -45,7 +46,10 @@ function when(iso: string): string {
   return date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
-export function ThreadList({ threads, activeId, onRename, onDelete, onNavigate }: Props) {
+export function ThreadList({ activeId, onNavigate, tone = "plain" }: Props) {
+  const { threads, rename, remove } = useThreads();
+  const router = useRouter();
+  const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<Thread | null>(null);
   const [deleting, setDeleting] = useState<Thread | null>(null);
   const [newTitle, setNewTitle] = useState("");
@@ -62,64 +66,95 @@ export function ThreadList({ threads, activeId, onRename, onDelete, onNavigate }
     }
   }
 
+  async function onDelete(id: string) {
+    await remove(id);
+    if (id === activeId) router.replace("/chat");
+  }
+
+  const dark = tone === "sidebar";
+  const q = query.trim().toLowerCase();
+  const shown = threads?.filter((t) => hideIds(t.title).toLowerCase().includes(q));
+  const faint = dark ? "text-sidebar-foreground/55" : "text-muted-foreground";
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <Button
-        variant="outline"
-        className="justify-start"
-        render={<Link href="/chat" onClick={onNavigate} />}
-        nativeButton={false}
+      <label
+        className={cn(
+          "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm",
+          dark ? "border-sidebar-border bg-sidebar-accent/60 focus-within:border-sidebar-ring" : "bg-background",
+        )}
       >
-        <PlusIcon />
-        New chat
-      </Button>
+        <SearchIcon className={cn("size-3.5 shrink-0", faint)} />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search chats..."
+          aria-label="Search chats"
+          className={cn("w-full min-w-0 bg-transparent outline-none", dark && "placeholder:text-sidebar-foreground/45")}
+        />
+      </label>
+
+      <p className={cn("px-2 pt-1 text-[0.7rem] font-semibold tracking-wider uppercase", faint)}>Recent</p>
 
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
-        {threads === null && <p className="px-2 py-1 text-xs text-muted-foreground">Loading chats...</p>}
-        {threads?.length === 0 && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">No chats yet. Ask something to start one.</p>
+        {threads === null && <p className={cn("px-2 py-1 text-xs", faint)}>Loading chats...</p>}
+        {threads?.length === 0 && <p className={cn("px-2 py-1 text-xs", faint)}>No chats yet. Ask something to start one.</p>}
+        {threads && threads.length > 0 && shown?.length === 0 && (
+          <p className={cn("px-2 py-1 text-xs", faint)}>No chats match &ldquo;{query}&rdquo;.</p>
         )}
-        {threads?.map((t) => (
-          <div
-            key={t.id}
-            className={cn(
-              "group flex items-center gap-1 rounded-md pr-1 transition-colors hover:bg-muted",
-              t.id === activeId && "bg-muted",
-            )}
-          >
-            <Link
-              href={`/chat?thread=${t.id}`}
-              onClick={onNavigate}
-              aria-current={t.id === activeId ? "page" : undefined}
-              className="min-w-0 flex-1 px-2 py-1.5"
+        {shown?.map((t) => {
+          const active = t.id === activeId;
+          return (
+            <div
+              key={t.id}
+              className={cn(
+                "group relative flex items-center gap-1 rounded-lg pr-1 transition-colors",
+                dark ? "hover:bg-sidebar-accent" : "hover:bg-muted",
+                active && (dark ? "bg-sidebar-accent" : "bg-muted"),
+              )}
             >
-              <p className="truncate text-sm">{hideIds(t.title)}</p>
-              <p className="text-xs text-muted-foreground">{when(t.updated_at)}</p>
-            </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-xs" aria-label={`Options for ${hideIds(t.title)}`} />}
+              {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-sidebar-primary" />}
+              <Link
+                href={`/chat?thread=${t.id}`}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className="min-w-0 flex-1 px-2.5 py-1.5"
               >
-                <MoreHorizontalIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() => {
-                    setNewTitle(t.title);
-                    setRenaming(t);
-                  }}
+                <p className="truncate text-sm">{hideIds(t.title)}</p>
+                <p className={cn("text-xs", faint)}>{when(t.updated_at)}</p>
+              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Options for ${hideIds(t.title)}`}
+                      className={cn(dark && "text-sidebar-foreground/70 hover:bg-sidebar-border hover:text-sidebar-foreground")}
+                    />
+                  }
                 >
-                  <PencilIcon />
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onClick={() => setDeleting(t)}>
-                  <Trash2Icon />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ))}
+                  <MoreHorizontalIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setNewTitle(t.title);
+                      setRenaming(t);
+                    }}
+                  >
+                    <PencilIcon />
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onClick={() => setDeleting(t)}>
+                    <Trash2Icon />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        })}
       </div>
 
       <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
@@ -129,7 +164,7 @@ export function ThreadList({ threads, activeId, onRename, onDelete, onNavigate }
             onSubmit={(e) => {
               e.preventDefault();
               const title = newTitle.trim();
-              if (renaming && title) run(() => onRename(renaming.id, title));
+              if (renaming && title) run(() => rename(renaming.id, title));
             }}
           >
             <DialogHeader>
