@@ -8,6 +8,7 @@
 #   POST /chat  talk to the agent
 #   /threads/*  list, open, rename, delete chats
 #   /saved/*    saved properties
+#   GET  /threads/{id}/report   PDF of an analysis / comparison
 #
 # Run locally:  uvicorn src.api.main:app --reload   ->  http://localhost:8000/docs
 # ===============================
@@ -22,6 +23,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from src.api.auth import router as auth_router
 from src.api.chat import router as chat_router
+from src.api.reports import router as reports_router
 from src.api.saved import router as saved_router
 from src.api.threads import router as threads_router
 from src.config import Settings, get_settings
@@ -60,7 +62,7 @@ def create_app(settings: Settings = None) -> FastAPI:
     def health():
         return {"status": "ok", "llm_provider": s.llm_provider}
 
-    for router in (auth_router, chat_router, threads_router, saved_router):
+    for router in (auth_router, chat_router, threads_router, saved_router, reports_router):
         app.include_router(router)
     return app
 
