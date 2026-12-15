@@ -9,6 +9,8 @@
 # With thread_id: continues that chat; 404 if it is not the user's own.
 # The extra fields are what the tools found in this turn (property cards,
 # price estimate, one-flat analysis, comparison table); null/empty when unused.
+# The user's saved flats go to the agent in the run config, so it can analyze /
+# compare them in any chat (they are not stored in the chat's memory).
 # ===============================
 
 import uuid
@@ -17,11 +19,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.db import get_db
 from src.graph.history import turn_results
-from src.tables import Thread, User, now
+from src.tables import SavedProperty, Thread, User, now
 from src.security import get_current_user
 
 router = APIRouter(tags=["chat"])
@@ -59,10 +62,14 @@ def chat(req: ChatRequest, request: Request,
     else:
         thread, thread_id = None, str(uuid.uuid4())
 
+    # newest first, like the saved page, so "#1" means the same flat in both places
+    rows = db.scalars(select(SavedProperty).where(SavedProperty.user_id == user.id)
+                      .order_by(SavedProperty.created_at.desc(), SavedProperty.id.desc()))
+    saved = {s.property_id: s.data for s in rows}
     try:
         state = request.app.state.graph.invoke(
             {"messages": [HumanMessage(req.message)]},
-            config={"configurable": {"thread_id": thread_id}},
+            config={"configurable": {"thread_id": thread_id, "saved_flats": saved}},
         )
     except Exception as e:  # LLM provider down, bad key, rate limit ...
         raise HTTPException(status_code=502, detail=f"Assistant failed: {e}")

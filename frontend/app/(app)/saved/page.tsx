@@ -1,13 +1,9 @@
-import { BookmarkIcon } from "lucide-react";
+import type { Metadata } from "next";
 
-import { ComingSoon } from "@/components/coming-soon";
+import { SavedView } from "@/components/saved-view";
+
+export const metadata: Metadata = { title: "Saved flats | EstateMind" };
 
 export default function SavedPage() {
-  return (
-    <ComingSoon
-      icon={BookmarkIcon}
-      title="Saved flats are coming soon"
-      text="Flats you save from the chat will be listed here."
-    />
-  );
+  return <SavedView />;
 }

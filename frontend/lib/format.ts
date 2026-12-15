@@ -62,4 +62,12 @@ export function flatName(f: Named): string {
   return place ? `${size} in ${place}` : size;
 }
 
+/**
+ * Hide flat ids on screen: "Analyze X (id cardid123)" -> "Analyze X".
+ * The ids stay in the messages (the agent's tools need them); people do not.
+ */
+export function hideIds(text: string): string {
+  return text.replace(/\s*\(\s*id[:\s]*cardid\d+\s*\)/gi, "").replace(/\bcardid\d+\b/gi, "").trim();
+}
+
 export { isNum };
