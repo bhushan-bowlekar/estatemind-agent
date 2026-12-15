@@ -48,8 +48,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # next typegen creates the route types (LayoutProps, PageProps) that tsc needs
       - name: Type Check
-        run: npx tsc --noEmit
+        run: npx next typegen && npx tsc --noEmit
 
       - name: Build
         run: npm run build
