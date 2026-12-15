@@ -2,22 +2,28 @@
 # src/api/chat.py
 # ===============================
 #
-# POST /chat  {message, thread_id?}
+# POST /chat  {message, thread_id?}     (login required)
 #   -> {thread_id, answer, properties, filters}
 #
-# A new thread_id is created when none is sent; send it back to continue
-# the same conversation. "properties" are the flats the tools found in this
-# turn (for property cards on the website).
+# No thread_id: starts a new chat (title = first message).
+# With thread_id: continues that chat; 404 if it is not the user's own.
+# "properties" are the flats the tools found in this turn (property cards).
 # ===============================
 
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
-from langchain_core.messages import HumanMessage, ToolMessage
+from fastapi import APIRouter, Depends, HTTPException, Request
+from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
-router = APIRouter()
+from src.db import get_db
+from src.graph.history import search_results
+from src.tables import Thread, User, now
+from src.security import get_current_user
+
+router = APIRouter(tags=["chat"])
 
 
 class ChatRequest(BaseModel):
@@ -39,21 +45,31 @@ def _this_turn(messages: list) -> list:
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest, request: Request):
-    graph = request.app.state.graph
-    thread_id = req.thread_id or str(uuid.uuid4())
+def chat(req: ChatRequest, request: Request,
+         user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if req.thread_id:
+        thread = db.get(Thread, req.thread_id)
+        if thread is None or thread.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        thread_id = thread.id
+    else:
+        thread, thread_id = None, str(uuid.uuid4())
+
     try:
-        state = graph.invoke(
+        state = request.app.state.graph.invoke(
             {"messages": [HumanMessage(req.message)]},
             config={"configurable": {"thread_id": thread_id}},
         )
     except Exception as e:  # LLM provider down, bad key, rate limit ...
         raise HTTPException(status_code=502, detail=f"Assistant failed: {e}")
 
-    turn = _this_turn(state["messages"])
-    properties, filters = [], {}
-    for m in turn:
-        if isinstance(m, ToolMessage) and m.artifact:
-            properties, filters = m.artifact["properties"], m.artifact["filters"]  # latest search wins
+    # save the chat only after it worked, so failed first messages leave no empty chats
+    if thread is None:
+        thread = Thread(id=thread_id, user_id=user.id, title=req.message.strip()[:100])
+        db.add(thread)
+    thread.updated_at = now()
+    db.commit()
 
-    return ChatResponse(thread_id=thread_id, answer=state["messages"][-1].text, properties=properties, filters=filters)
+    properties, filters = search_results(_this_turn(state["messages"]))
+    return ChatResponse(thread_id=thread_id, answer=state["messages"][-1].text,
+                        properties=properties, filters=filters)

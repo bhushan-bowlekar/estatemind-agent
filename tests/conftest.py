@@ -4,6 +4,8 @@
 # Fakes so tests run free, fast and without API keys:
 #   FakeLLM      -> plays back scripted replies instead of calling Claude/Groq
 #   fake_ml      -> replaces the ML API client with canned /recommend results
+#   make_client  -> app with its own temporary database and a FakeLLM
+#   login(client, email) -> signs a user up, returns auth headers
 # ===============================
 
 import pytest
@@ -14,6 +16,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 
 import src.graph.tools as tools_module
 from src.api.main import create_app
+from src.config import Settings
 from src.graph.workflow import build_graph
 
 
@@ -66,13 +69,22 @@ def fake_ml(monkeypatch):
     return ml
 
 
-@pytest.fixture
-def make_client():
-    """make_client(replies) -> TestClient whose agent uses a FakeLLM with those replies."""
+def login(client, email="asha@example.com", password="secret123") -> dict:
+    """Sign up (or log in if the user exists); returns the auth header."""
+    r = client.post("/auth/signup", json={"email": email, "name": "Asha", "password": password})
+    if r.status_code == 409:
+        r = client.post("/auth/login", json={"email": email, "password": password})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
-    def _make(replies):
+
+@pytest.fixture
+def make_client(tmp_path):
+    """make_client(replies) -> TestClient (temp DB) whose agent uses a FakeLLM with those replies."""
+
+    def _make(replies=()):
         llm = FakeLLM(replies=list(replies), seen=[])
-        app = create_app()
+        settings = Settings(database_url=f"sqlite:///{tmp_path}/app.db", jwt_secret="test-secret-that-is-at-least-32-bytes", _env_file=None)
+        app = create_app(settings)
         app.state.graph = build_graph(llm)
         client = TestClient(app)
         client.llm = llm

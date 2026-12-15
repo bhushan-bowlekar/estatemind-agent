@@ -29,6 +29,18 @@ class Settings(BaseSettings):
     ml_api_url: str = "https://estatemind-api-3p13.onrender.com"
     ml_api_timeout: float = 90.0  # Render free tier can take ~1 min to wake up
 
+    # ---------- Database ----------
+    # users, threads, saved properties (SQLite locally; a Postgres URL when deployed)
+    database_url: str = "sqlite:///data/app.db"
+    # chat messages saved by LangGraph, so threads survive restarts
+    checkpoint_db: str = "data/checkpoints.db"
+
+    # ---------- Login ----------
+    # Secret used to sign login tokens. Set it in .env; if empty, a random one is
+    # made at startup (fine locally, but everyone is logged out on restart).
+    jwt_secret: Optional[str] = None
+    jwt_expire_days: int = 7
+
     # ---------- Website ----------
     cors_origins: list[str] = ["http://localhost:3000"]
 

@@ -19,8 +19,15 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/clients/ml_api.py` | HTTP client for the ML API (retry for Render cold starts) |
 | `src/graph/tools.py` | `search_properties` tool (calls `/recommend`) |
 | `src/graph/workflow.py` | LangGraph loop: agent -> tools -> agent, with thread memory |
-| `src/api/main.py` | FastAPI app (`/health`) |
-| `src/api/chat.py` | `POST /chat`: message in, answer + property cards out |
+| `src/db.py` | Database connection (SQLite locally, Postgres later) |
+| `src/tables.py` | Tables: users, threads, saved_properties |
+| `src/security.py` | Password hashing (bcrypt), login tokens (JWT), current user |
+| `src/graph/history.py` | Agent messages -> chat history with property cards |
+| `src/api/main.py` | FastAPI app, routers, saved chat memory (SQLite checkpointer) |
+| `src/api/auth.py` | `/auth/signup`, `/auth/login`, `/auth/me` |
+| `src/api/chat.py` | `POST /chat`: message in, answer + property cards out (login required) |
+| `src/api/threads.py` | List, open, rename, delete your chats |
+| `src/api/saved.py` | Save, list, unsave properties |
 | `tests/` | Tests with a fake LLM and fake ML API (no keys, no cost) |
 
 ## Run locally
@@ -28,7 +35,7 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 ```bash
 python -m venv myenv && myenv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env        # add GROQ_API_KEY and/or ANTHROPIC_API_KEY
+copy .env.example .env        # add GROQ_API_KEY / ANTHROPIC_API_KEY and JWT_SECRET
 uvicorn src.api.main:app --reload   # http://localhost:8000/docs
 pytest tests -v
 ```
@@ -40,7 +47,7 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 ## Roadmap
 
 1. Backend skeleton + chat + search tool (done)
-2. Users, saved chats and saved properties (database, login)
+2. Users, saved chats and saved properties (database, login) (done)
 3. Price estimate, analysis, compare, PDF reports
 4. Next.js website
 5. Docker + deploy (Render / Vercel)
