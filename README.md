@@ -36,6 +36,10 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `frontend/lib/auth.tsx` | Website: who is logged in (`useAuth`), login, signup, logout |
 | `frontend/app/(auth)/` | Login and signup pages |
 | `frontend/app/(app)/` | Pages behind login (chat, saved) with the sidebar |
+| `frontend/app/(app)/chat/page.tsx` | Chat page: chat list, saved flats, `/chat?thread=<id>` |
+| `frontend/components/chat/` | Conversation, messages, flat cards (Analyze / Compare / Save), estimate, analysis, comparison table, PDF buttons |
+| `frontend/lib/types.ts` | Types matching the backend's JSON |
+| `frontend/lib/format.ts` | Rupees, Cr / lakh, sqft, names |
 
 ## Run locally
 
@@ -65,5 +69,5 @@ In `.env`: `LLM_PROVIDER=groq` (free tier) or `LLM_PROVIDER=claude`, then restar
 1. Backend skeleton + chat + search tool (done)
 2. Users, saved chats and saved properties (database, login) (done)
 3. Price estimate, analysis, compare, PDF reports (done)
-4. Next.js website (4a login done; 4b chat, 4c saved + map next)
+4. Next.js website (4a login, 4b chat done; 4c saved + map next)
 5. Docker + deploy (Render / Vercel)

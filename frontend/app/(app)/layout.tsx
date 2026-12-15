@@ -21,9 +21,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (status !== "in") return <Spinner />;
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col md:flex-row">
+    <div className="flex h-dvh flex-col md:flex-row">
       <AppNav />
-      <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
     </div>
   );
 }
