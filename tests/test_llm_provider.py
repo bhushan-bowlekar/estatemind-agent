@@ -20,7 +20,7 @@ def test_claude():
 def test_groq():
     llm = get_llm(Settings(llm_provider="groq", groq_api_key="test-key", _env_file=None))
     assert isinstance(llm, ChatGroq)
-    assert llm.model_name == "llama-3.3-70b-versatile"
+    assert llm.model_name == "openai/gpt-oss-120b"
 
 
 def test_model_name_from_settings():

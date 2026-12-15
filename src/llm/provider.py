@@ -4,7 +4,7 @@
 #
 # get_llm() returns the chat model chosen by LLM_PROVIDER in .env:
 #   claude -> ChatAnthropic (CLAUDE_MODEL, default claude-opus-5-5)
-#   groq   -> ChatGroq      (GROQ_MODEL,   default llama-3.3-70b-versatile, free tier)
+#   groq   -> ChatGroq      (GROQ_MODEL,   default openai/gpt-oss-120b, free tier)
 #
 # Both are LangChain chat models with the same interface (invoke, bind_tools),
 # so the rest of the code never needs to know which one is running.
