@@ -63,7 +63,8 @@ def test_analyze_a_found_flat(make_client, fake_ml):
 def test_llm_sees_ids_in_search_results(make_client, fake_ml):
     client = make_client([SEARCH, AIMessage("ok")])
     chat(client, login(client), "flats in thane")
-    assert "'id': 'cardid2'" in client.llm.seen[1][-1].content
+    seen = json.loads(client.llm.seen[1][-1].content)
+    assert "cardid2" in [f["id"] for f in seen["flats"]]
 
 
 def test_analyze_unknown_id(make_client, fake_ml):
