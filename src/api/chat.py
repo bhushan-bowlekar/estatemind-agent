@@ -2,10 +2,10 @@
 # src/api/chat.py
 # ===============================
 #
-# POST /chat  {message, thread_id?}     (login required)
+# POST /chat  {message, thread_id?, title?}     (login required)
 #   -> {thread_id, answer, properties, filters, estimate, analysis, comparison}
 #
-# No thread_id: starts a new chat (title = first message).
+# No thread_id: starts a new chat (title = `title` if given, e.g. "Market insights", else the first message).
 # Too many messages in a short time -> 429 with Retry-After (CHAT_LIMIT per CHAT_LIMIT_WINDOW_S).
 # With thread_id: continues that chat; 404 if it is not the user's own.
 # The extra fields are what the tools found in this turn (property cards,
@@ -35,6 +35,7 @@ router = APIRouter(tags=["chat"])
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     thread_id: Optional[str] = None
+    title: Optional[str] = Field(default=None, max_length=100)  # name for a new chat
 
 
 class ChatResponse(BaseModel):
@@ -87,7 +88,8 @@ def chat(req: ChatRequest, request: Request,
 
     # save the chat only after it worked, so failed first messages leave no empty chats
     if thread is None:
-        thread = Thread(id=thread_id, user_id=user.id, title=req.message.strip()[:100])
+        title = (req.title or "").strip() or req.message.strip()[:100]
+        thread = Thread(id=thread_id, user_id=user.id, title=title)
         db.add(thread)
     thread.updated_at = now()
     db.commit()

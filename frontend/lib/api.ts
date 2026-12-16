@@ -104,8 +104,9 @@ export const api = {
     request<TokenOut>("/auth/login", { method: "POST", body: { email, password } }),
   me: () => request<User>("/auth/me"),
 
-  chat: (message: string, thread_id?: string | null) =>
-    request<ChatResponse>("/chat", { method: "POST", body: { message, thread_id: thread_id ?? null } }),
+  // title: name for a new chat (e.g. "Market insights"); ignored for an existing one
+  chat: (message: string, thread_id?: string | null, title?: string | null) =>
+    request<ChatResponse>("/chat", { method: "POST", body: { message, thread_id: thread_id ?? null, title: title ?? null } }),
 
   threads: () => request<Thread[]>("/threads"),
   thread: (id: string) => request<ThreadDetail>(`/threads/${id}`),

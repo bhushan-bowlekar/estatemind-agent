@@ -25,7 +25,8 @@ Chart.register(...registerables);
 type Deps = {
   market: Market;
   L: typeof Leaflet;
-  ask: (question: string) => void; // opens a new chat with this question
+  ask: (question: string) => void; // asks this in the Market insights chat
+  chatNote: () => string; // which chat the answer goes to (HTML, shown in the "Open in chat?" card)
   note: (text: string) => void; // short toast
 };
 
@@ -79,7 +80,7 @@ const onPick = (cb: (el: ActiveElement) => void) => (_e: ChartEvent, els: Active
 };
 
 export function mountInsights(root: HTMLElement, deps: Deps): () => void {
-  const { market: M, L, ask, note } = deps;
+  const { market: M, L, ask, note, chatNote } = deps;
   const F = M.flats, ST = M.stations, D = M.data;
   const state = {
     mode: "explore" as "explore" | "find", f: {} as Filters, rankBy: "price" as "price" | "psf",
@@ -158,7 +159,7 @@ export function mountInsights(root: HTMLElement, deps: Deps): () => void {
     el.innerHTML = `<div class="ah">${icon("chat", 17)}<b>Open in chat?</b><button class="ax" aria-label="Close">${icon("x", 15)}</button></div>
       <div class="at">${esc(info.title)}</div>
       <div class="as">${info.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
-      <p>${info.text}</p>
+      <p>${info.text}</p><p class="cn">${chatNote()}</p>
       <div class="ab"><button class="ghost" data-no>Not now</button><button class="primary" data-yes>${icon("chat", 15)} Open in chat</button></div>
       <label class="anote"><input type="checkbox"> Don't ask again (open the chat straight away)</label>`;
     root.appendChild(el);
