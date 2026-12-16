@@ -4,7 +4,8 @@
 // Draws the Market insights page inside one element (browser only: Chart.js + Leaflet).
 //
 // Two modes:
-//   explore -> every chart shows the whole market; a click asks the chat about those flats
+//   explore -> every chart shows the whole market; a click offers ("Open in chat?") to ask
+//              the chat about those flats
 //   find    -> a click adds a filter and every chart redraws with it ("Find my home");
 //              the sticky bar collects the filters and asks for the best picks at the end
 // Each chart uses all filters except its own (so you can still switch city on the city chart).
@@ -109,9 +110,12 @@ export function mountInsights(root: HTMLElement, deps: Deps): () => void {
   Chart.defaults.maintainAspectRatio = false;
 
   // ---------- the click ----------
-  /** Explore: ask the chat about these flats. Find my home: add the filter and redraw. */
+  /** Explore: offer to ask the chat about these flats. Find my home: add the filter and redraw. */
   function act(partial: Filters, why?: string) {
-    if (!linked()) return askFor(F.filter((x) => match(x, partial)), partial);
+    if (!linked()) {
+      const S = F.filter((x) => match(x, partial));
+      return confirmAsk(groupInfo(S, partial), () => askFor(S, partial));
+    }
     Object.assign(state.f, partial);
     render();
     const n = F.filter((x) => match(x, state.f)).length;
@@ -122,6 +126,58 @@ export function mountInsights(root: HTMLElement, deps: Deps): () => void {
     if (question) ask(question);
     else note("No flats match that. Try removing a filter.");
   }
+
+  // ---------- Explore: "Open in chat?" card next to the click ----------
+  type AskInfo = { title: string; stats: [string, string][]; text: string } | null;
+  let lastPt = { x: innerWidth / 2, y: innerHeight / 2 }, noAsk = false;
+  const track = (e: PointerEvent) => { lastPt = { x: e.clientX, y: e.clientY }; };
+  document.addEventListener("pointerdown", track, true);
+  function groupInfo(S: Flat[], f: Filters): AskInfo {
+    if (!S.length) return null;
+    const t = M.label(f).replace(/, (in|near|under|at) /g, " $1 ");
+    return {
+      title: t[0].toUpperCase() + t.slice(1),
+      stats: [[S.length.toLocaleString(), "flats"], [cr(med(S.map((x) => x.p))), "typical price"], [kk(med(S.map((x) => x.psf))), "typical /sq.ft"]],
+      text: `The Copilot will show the <b>3 cheapest, 3 typical and 3 premium</b> flats, ranked by ${state.rankBy === "psf" ? "₹ per sq.ft" : "total price"}.`,
+    };
+  }
+  function flatInfo(x: Flat): AskInfo {
+    const am = M.areaMed.get(x.ar), d = am ? (x.psf / am - 1) * 100 : 0;
+    return {
+      title: cap(x.pj || D.areas[x.ar]),
+      stats: [[cr(x.p), BHK(x.b)], [x.a.toLocaleString(), "sq.ft"], [kk(x.psf), Math.abs(d) < 8 ? "fair for the area" : d < 0 ? `${Math.round(-d)}% below area` : `${Math.round(d)}% above area`]],
+      text: "The Copilot will check if this flat is <b>fairly priced</b> and show <b>similar flats nearby</b>.",
+    };
+  }
+  function confirmAsk(info: AskInfo, go: () => void) {
+    if (!info) return note("No flats match that. Try removing a filter.");
+    if (noAsk) return go();
+    closeAsk();
+    const el = document.createElement("div");
+    el.className = "askpop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Open in chat?");
+    el.innerHTML = `<div class="ah">${icon("chat", 17)}<b>Open in chat?</b><button class="ax" aria-label="Close">${icon("x", 15)}</button></div>
+      <div class="at">${esc(info.title)}</div>
+      <div class="as">${info.stats.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
+      <p>${info.text}</p>
+      <div class="ab"><button class="ghost" data-no>Not now</button><button class="primary" data-yes>${icon("chat", 15)} Open in chat</button></div>
+      <label class="anote"><input type="checkbox"> Don't ask again (open the chat straight away)</label>`;
+    root.appendChild(el);
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let x = lastPt.x + 14, y = lastPt.y + 14;
+    if (x + w > innerWidth - 12) x = lastPt.x - w - 14;
+    if (y + h > innerHeight - 12) y = innerHeight - h - 12;
+    el.style.left = Math.max(12, x) + "px"; el.style.top = Math.max(12, y) + "px";
+    el.querySelector<HTMLElement>("[data-yes]")!.onclick = () => { noAsk = el.querySelector<HTMLInputElement>("input")!.checked; closeAsk(); go(); };
+    el.querySelector<HTMLElement>("[data-no]")!.onclick = closeAsk;
+    el.querySelector<HTMLElement>(".ax")!.onclick = closeAsk;
+    el.querySelector<HTMLElement>("[data-yes]")!.focus();
+    setTimeout(() => document.addEventListener("pointerdown", outside, true));
+  }
+  function outside(e: PointerEvent) { if (!root.querySelector(".askpop")?.contains(e.target as Node)) closeAsk(); }
+  function closeAsk() { root.querySelector(".askpop")?.remove(); document.removeEventListener("pointerdown", outside, true); }
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeAsk(); };
+  document.addEventListener("keydown", onKey);
+
   function clearKey(key: FKey) {
     delete state.f[key];
     if (key === "maxP") state.bud = BUDGET.length - 1;
@@ -529,7 +585,7 @@ export function mountInsights(root: HTMLElement, deps: Deps): () => void {
       const yTicks = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
       const opts: ChartOptions<"scatter"> = {
         onHover: pointer, layout: { padding: 6 },
-        onClick: onPick((p) => { const x = scSets[p.datasetIndex]?.[p.index]; if (x) ask(M.askFlat(x)); }),
+        onClick: onPick((p) => { const x = scSets[p.datasetIndex]?.[p.index]; if (!x) return; if (linked()) ask(M.askFlat(x)); else confirmAsk(flatInfo(x), () => ask(M.askFlat(x))); }),
         plugins: {
           tooltip: {
             filter: (i) => !!scSets[i.datasetIndex],
@@ -674,6 +730,9 @@ export function mountInsights(root: HTMLElement, deps: Deps): () => void {
 
   return () => {
     clearTimeout(budTimer);
+    closeAsk();
+    document.removeEventListener("pointerdown", track, true);
+    document.removeEventListener("keydown", onKey);
     charts.forEach((c) => c.destroy());
     map?.remove();
     root.innerHTML = "";

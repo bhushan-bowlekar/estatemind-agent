@@ -158,3 +158,14 @@
 .ins .foot{padding-bottom:24px}
 .ins .leaflet-container{font-family:inherit}
 @media (max-width:760px){.ins{padding:16px 14px 0}.ins .bar{margin:16px -14px 0}}
+/* Explore: "Open in chat?" card next to the click */
+.ins .askpop{position:fixed;z-index:40;width:320px;background:#fff;border:1px solid #d8e2dd;border-radius:14px;box-shadow:0 12px 32px rgba(12,43,34,.18);padding:12px 14px;font-size:13px;animation:ins-pop .12s ease-out}
+@keyframes ins-pop{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
+.ins .askpop .ah{display:flex;align-items:center;gap:6px;color:#0f6e4f}.ins .askpop .ah b{font-size:14px}
+.ins .askpop .ax{margin-left:auto;border:0;background:transparent;cursor:pointer;color:#7c8a84;display:grid;place-items:center}
+.ins .askpop .at{font-weight:600;font-size:14.5px;margin:6px 0 8px}
+.ins .askpop .as{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ins .askpop .as div{background:#f2f5f3;border-radius:9px;padding:6px 8px}
+.ins .askpop .as b{display:block;font-size:14px}.ins .askpop .as small{font-size:11px;color:#5b6b64}
+.ins .askpop p{margin:10px 0;color:#40524a;line-height:1.45}
+.ins .askpop .ab{display:flex;gap:8px;justify-content:flex-end}.ins .askpop .ab .primary{padding:8px 14px}
+.ins .askpop .anote{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:11.5px;color:#7c8a84;cursor:pointer}
