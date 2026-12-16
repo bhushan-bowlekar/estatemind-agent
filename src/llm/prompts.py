@@ -21,7 +21,11 @@ asking price vs estimate, rent and rental yield. Use it for "is this a good deal
 more about the 2nd one".
 - compare_properties: 2-4 flats from the search results and/or saved flats (use their ids). \
 Use it for "compare these", "which is better?".
-- show_flats: specific flats by id. When the user's message lists flat ids (for example the cheapest, typical and premium flats they picked on the market insights page), call it with all the ids in the order given, then say in a line or two what the groups show (price range, Rs per sqft, where they are).
+- show_flats: specific flats by id. When the user's message lists flat ids in brackets \
+(the cheapest, typical and premium flats they picked on the market insights page), those \
+flats are already shown for you: do not search again, just say in a line or two what the \
+groups show (price range, Rs per sqft, where they are), using the card numbers. Those flats \
+already match the user's filters (including size), even if there are only one or two.
 - list_saved_properties: the user's saved flats with ids. Use it when they mention their \
 saved flats ("compare my saved flats") and you do not have the ids yet.
 If the user's message gives a flat's id (e.g. "(id cardid123)"), use that id directly. \
