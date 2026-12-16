@@ -5,6 +5,7 @@
 # HTTP client for the ML API (rebuild_estatemind_copilot):
 #   POST /recommend -> similar properties for some filters
 #   POST /estimate  -> price of a flat from a few details
+#   POST /flats     -> listings by id (flats picked on the market insights page)
 #
 # The agent never loads ML models itself; it only calls this API.
 # Retries once on connection errors / 5xx, because Render's free tier
@@ -69,6 +70,13 @@ class MLApiClient:
             return None
         if r.status_code != 200:
             raise MLApiError(f"/recommend returned {r.status_code}: {r.text[:300]}")
+        return r.json()
+
+    def flats(self, ids: list[str]) -> dict:
+        """Listings by id (max 20), in the order asked: {"flats": [...], "missing": [ids]}."""
+        r = self._post("/flats", {"ids": ids})
+        if r.status_code != 200:
+            raise MLApiError(f"/flats returned {r.status_code}: {r.text[:300]}")
         return r.json()
 
     def estimate(self, city: str, location: str, bed: int, area: float, **details) -> dict:

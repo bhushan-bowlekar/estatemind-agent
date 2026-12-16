@@ -11,11 +11,13 @@
 #   analyze_property    -> one found or saved flat: asking price vs estimate, rent, yield
 #   compare_properties  -> 2-4 found or saved flats side by side, winner per feature
 #   list_saved_properties -> the user's saved flats (so they can be analyzed / compared)
+#   show_flats          -> flats by id, e.g. the ones picked on the market insights page (POST /flats)
 #
 # analyze / compare look flats up by id among the flats found earlier in this
 # chat (InjectedState gives the tool the conversation) and the user's saved
 # flats (POST /chat puts them in the run config: configurable.saved_flats).
-# The LLM sees neither argument.
+# The LLM sees neither argument. Ids not found there are fetched from POST /flats,
+# so a flat the user picked on a chart can be analyzed in a new chat.
 # ===============================
 
 import json
@@ -181,6 +183,16 @@ def flats_in_chat(state: dict, config: Optional[RunnableConfig] = None) -> dict:
     return found
 
 
+def find_flats(ids: list[str], state: dict, config: Optional[RunnableConfig] = None) -> dict:
+    """Flats by id: from this chat / saved flats first, the rest from the ML API (POST /flats)."""
+    found = flats_in_chat(state, config)
+    known = {i: found[i] for i in ids if i in found}
+    rest = [i for i in ids if i not in known]
+    if rest:
+        known.update({f["id"]: f for f in get_ml_client().flats(rest)["flats"]})
+    return known
+
+
 def _analyze(flat: dict) -> dict:
     fields = estimate_input(flat)
     try:
@@ -198,7 +210,10 @@ def analyze_property(property_id: str, state: Annotated[dict, InjectedState], co
     Args:
         property_id: The "id" of a flat from earlier search results in this chat or from saved flats.
     """
-    flat = flats_in_chat(state, config).get(property_id)
+    try:
+        flat = find_flats([property_id], state, config).get(property_id)
+    except MLApiError as e:
+        return UNAVAILABLE.format(e), None
     if flat is None:
         return (f"No flat with id {property_id} in this chat or in saved flats. "
                 "Search first, then use an id from the results."), None
@@ -220,10 +235,13 @@ def compare_properties(property_ids: list[str], state: Annotated[dict, InjectedS
     ids = list(dict.fromkeys(property_ids))
     if not 2 <= len(ids) <= 4:
         return "Pick 2 to 4 different flats to compare.", None
-    found = flats_in_chat(state, config)
+    try:
+        found = find_flats(ids, state, config)
+    except MLApiError as e:
+        return UNAVAILABLE.format(e), None
     missing = [i for i in ids if i not in found]
     if missing:
-        return f"These ids are not in this chat's results or saved flats: {', '.join(missing)}.", None
+        return f"No flats with these ids: {', '.join(missing)}.", None
     try:
         result = compare([_analyze(found[i]) for i in ids])
     except MLApiError as e:
@@ -243,4 +261,27 @@ def list_saved_properties(config: RunnableConfig):
     return json.dumps(summary, default=str), {"filters": {"saved": True}, "properties": flats}
 
 
-TOOLS = [search_properties, estimate_price, analyze_property, compare_properties, list_saved_properties]
+@tool(response_format="content_and_artifact")
+def show_flats(property_ids: list[str]):
+    """Show specific flats by id, in the order given. Use it when the user's message lists flat
+    ids, e.g. the cheapest, typical and premium flats they picked on the market insights page.
+
+    Args:
+        property_ids: 1 to 20 flat ids, e.g. ["cardid123", "cardid456"].
+    """
+    ids = list(dict.fromkeys(property_ids))[:20]
+    if not ids:
+        return "Give at least one flat id.", None
+    try:
+        result = get_ml_client().flats(ids)
+    except MLApiError as e:
+        return UNAVAILABLE.format(e), None
+    flats = result["flats"]
+    if not flats:
+        return "None of these flats are listed any more.", None
+    summary = {"shown": len(flats), "missing": result["missing"], "highlights": highlights(flats),
+               "flats": [_short(f, n) for n, f in enumerate(flats, 1)]}
+    return json.dumps(summary, default=str), {"filters": {"ids": ids}, "properties": flats}
+
+
+TOOLS = [search_properties, estimate_price, analyze_property, compare_properties, list_saved_properties, show_flats]

@@ -17,7 +17,7 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `src/llm/provider.py` | `get_llm()`: Claude or Groq, chosen by `LLM_PROVIDER` |
 | `src/llm/prompts.py` | System prompt |
 | `src/clients/ml_api.py` | HTTP client for the ML API (retry for Render cold starts) |
-| `src/graph/tools.py` | Tools: `search_properties` (`/recommend`), `estimate_price` (`/estimate`), `analyze_property`, `compare_properties`, `list_saved_properties` (saved flats come in through the run config) |
+| `src/graph/tools.py` | Tools: `search_properties` (`/recommend`), `estimate_price` (`/estimate`), `analyze_property`, `compare_properties`, `list_saved_properties` (saved flats come in through the run config), `show_flats` (`/flats`, flats picked on the insights page). Analyze / compare fetch any id from `/flats` if it is not in the chat |
 | `src/analysis.py` | Number crunching for the tools: fair/over/underpriced verdict, rent, yield, winners |
 | `src/graph/workflow.py` | LangGraph loop: agent -> tools -> agent, with thread memory |
 | `src/db.py` | Database connection (SQLite locally, Postgres when deployed) |
@@ -37,10 +37,12 @@ This repo has no ML models. The agent calls the ML API over HTTP.
 | `frontend/lib/api.ts` | Website: calls the backend, keeps the login token, turns errors into messages |
 | `frontend/lib/auth.tsx` | Website: who is logged in (`useAuth`), login, signup, logout |
 | `frontend/app/(auth)/` | Login and signup pages |
-| `frontend/app/(app)/` | Pages behind login (chat, saved) with the sidebar |
+| `frontend/app/(app)/` | Pages behind login (chat, saved, insights) with the sidebar |
 | `frontend/app/(app)/chat/page.tsx` | Chat page: chat list, saved flats, `/chat?thread=<id>` |
 | `frontend/components/chat/` | Conversation, messages, estimate, analysis, comparison table, PDF buttons |
 | `frontend/components/property-card.tsx`, `flat-buttons.tsx`, `compare-tray.tsx` | Flat card, its buttons and the compare tray (chat + saved page) |
+| `frontend/components/insights/` | Market insights page: 10 linked charts (Chart.js, Leaflet) drawn in the browser from `public/insights/flats.json`; Explore mode asks the chat about clicked flats, Find my home narrows every chart |
+| `scripts/build_insights_data.py` | Builds `frontend/public/insights/flats.json` from the ML repo's `final_cleaned_rec_data.csv` |
 | `frontend/components/saved-view.tsx` | Saved page: map, cards, remove with undo, Analyze / Compare in a new chat (`/chat?ask=...`) |
 | `frontend/components/flat-map.tsx` | Leaflet + OpenStreetMap map with numbered pins (loaded in the browser only) |
 | `frontend/lib/types.ts` | Types matching the backend's JSON |

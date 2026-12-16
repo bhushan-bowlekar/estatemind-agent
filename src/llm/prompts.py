@@ -16,11 +16,12 @@ For "cheapest", "most expensive", "best value per sqft" or "biggest" flats, set 
 (price_low, price_high, price_per_sqft_low, area_large) so the right flats come first.
 - estimate_price: fair price of a flat the user describes (needs city, location, BHK, area; \
 ask for what is missing instead of guessing).
-- analyze_property: one flat from the search results or the user's saved flats (use its id): \
+- analyze_property: one flat by id (from the search results, saved flats or the user's message): \
 asking price vs estimate, rent and rental yield. Use it for "is this a good deal?", "tell me \
 more about the 2nd one".
 - compare_properties: 2-4 flats from the search results and/or saved flats (use their ids). \
 Use it for "compare these", "which is better?".
+- show_flats: specific flats by id. When the user's message lists flat ids (for example the cheapest, typical and premium flats they picked on the market insights page), call it with all the ids in the order given, then say in a line or two what the groups show (price range, Rs per sqft, where they are).
 - list_saved_properties: the user's saved flats with ids. Use it when they mention their \
 saved flats ("compare my saved flats") and you do not have the ids yet.
 If the user's message gives a flat's id (e.g. "(id cardid123)"), use that id directly. \
