@@ -72,6 +72,7 @@ export function hideIds(text: string): string {
     .replace(/\s*\(\s*ids?\b[^()]*cardid\d+[^()]*\)/gi, "")
     .replace(/\s*\(\s*ids\b[^()]*$/i, "") // a chat title cut off inside the brackets
     .replace(/\bcardid\d+\b/gi, "")
+    .replace(/\s*\(\s*\)/g, "") // "Cheapest flat (cardid1)" -> "Cheapest flat"
     .trim();
 }
 

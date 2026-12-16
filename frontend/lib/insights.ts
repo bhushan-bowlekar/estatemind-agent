@@ -182,7 +182,7 @@ export class Market {
     const p = this.picks(S, rankBy);
     const ids = (l: Flat[]) => l.map((x) => x.id).join(", ");
     const groups = [p.cheap.length && `cheapest: ${ids(p.cheap)}`, p.mid.length && `typical: ${ids(p.mid)}`, p.high.length && `premium: ${ids(p.high)}`].filter(Boolean).join("; ");
-    return `Show me the cheapest, typical and premium flats for ${this.label(f)} (${S.length.toLocaleString()} listed), ranked by ${rankBy === "psf" ? "price per sqft" : "total price"} (ids in order, ${groups}).`;
+    return `Show me the cheapest, typical and premium flats for ${this.label(f)} (${S.length.toLocaleString()} ${S.length === 1 ? "flat matches" : "flats match"}), ranked by ${rankBy === "psf" ? "price per sqft" : "total price"} (ids in order, ${groups}).`;
   }
 
   askFlat(x: Flat): string {

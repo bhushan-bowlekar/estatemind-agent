@@ -144,3 +144,20 @@ def test_compare_fetches_only_unknown_flats(make_client, fake_ml):
     body = chat(client, login(client), "compare")
     assert [f["id"] for f in body["comparison"]["flats"]] == ["cardid1", "cardid8"]
     assert {"flats": ["cardid8"]} in fake_ml.calls
+
+
+def test_picked_ids_are_shown_without_asking_the_llm(make_client, fake_ml):
+    client = make_client([AIMessage("Here are your picks.")])  # the LLM only writes the answer
+    body = chat(client, login(client), "Show me the cheapest, typical and premium flats for 1 BHK near Vile Parle "
+                                       "East station (2 listed) (ids in order, cheapest: cardid9; typical: cardid4).")
+    assert [f["id"] for f in body["properties"]] == ["cardid9", "cardid4"]
+    assert body["answer"] == "Here are your picks."
+    assert {"flats": ["cardid9", "cardid4"]} in fake_ml.calls
+    assert not any("city" in c for c in fake_ml.calls)  # no search
+
+
+def test_single_id_still_goes_to_the_llm(make_client, fake_ml):
+    client = make_client([tool_call("analyze_property", {"property_id": "cardid5"}), AIMessage("ok")])
+    body = chat(client, login(client), "Is this flat fairly priced (id cardid5)?")
+    assert body["analysis"]["id"] == "cardid5"
+    assert body["properties"] == []
