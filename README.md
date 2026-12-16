@@ -77,8 +77,13 @@ LLMs are good with words but unreliable with numbers, so the AI is never allowed
 **Saved flats:** a map with numbered pins, Analyze / Compare in one click, and Remove with undo.
 
 <p align="center">
-  <img src="images/saved_map.png" alt="Saved flats with map" width="49%" />
-  <img src="images/pdf_report.png" alt="PDF report" width="49%" />
+  <img src="images/saved_map.png" alt="Saved flats with map" width="90%" />
+</p>
+
+**PDF report:** every analysis and comparison card has a PDF button that downloads a one-page report.
+
+<p align="center">
+  <img src="images/pdf_report.png" alt="PDF report" width="50%" />
 </p>
 
 **Accounts:** sign up and log in. Each user only sees their own chats and saved flats.
