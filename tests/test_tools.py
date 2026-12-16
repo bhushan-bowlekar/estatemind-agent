@@ -111,3 +111,36 @@ def test_history_keeps_analysis(make_client, fake_ml):
     messages = client.get(f"/threads/{tid}", headers=h).json()["messages"]
     assert messages[1]["analysis"] is None and len(messages[1]["properties"]) == 3
     assert messages[3]["analysis"]["id"] == "cardid1"
+
+
+# ---------- flats picked on the market insights page ----------
+def test_show_flats_in_order(make_client, fake_ml):
+    client = make_client([tool_call("show_flats", {"property_ids": ["cardid7", "cardid2", "cardid999", "cardid7"]}),
+                          AIMessage("Here they are.")])
+    body = chat(client, login(client), "Show these flats: cardid7, cardid2, cardid999")
+    assert [f["id"] for f in body["properties"]] == ["cardid7", "cardid2"]
+    seen = json.loads(client.llm.seen[1][-1].content)
+    assert seen["missing"] == ["cardid999"]
+    assert seen["highlights"]["cheapest"]["id"] == "cardid2"
+    assert {"flats": ["cardid7", "cardid2", "cardid999"]} in fake_ml.calls
+
+
+def test_show_flats_none_found(make_client, fake_ml):
+    client = make_client([tool_call("show_flats", {"property_ids": ["nope"]}), AIMessage("Gone.")])
+    body = chat(client, login(client), "show nope")
+    assert body["properties"] == []
+    assert "listed any more" in client.llm.seen[1][-1].content
+
+
+def test_analyze_a_flat_not_in_chat_fetches_it(make_client, fake_ml):
+    client = make_client([tool_call("analyze_property", {"property_id": "cardid5"}), AIMessage("ok")])
+    body = chat(client, login(client), "Is flat cardid5 fairly priced?")
+    assert body["analysis"]["id"] == "cardid5"
+    assert {"flats": ["cardid5"]} in fake_ml.calls
+
+
+def test_compare_fetches_only_unknown_flats(make_client, fake_ml):
+    client = make_client([SEARCH, tool_call("compare_properties", {"property_ids": ["cardid1", "cardid8"]}), AIMessage("ok")])
+    body = chat(client, login(client), "compare")
+    assert [f["id"] for f in body["comparison"]["flats"]] == ["cardid1", "cardid8"]
+    assert {"flats": ["cardid8"]} in fake_ml.calls

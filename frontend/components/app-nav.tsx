@@ -1,9 +1,9 @@
 "use client";
 
-// Dark green sidebar on desktop: logo, Chat / Saved, New chat, the chat list, the user.
+// Dark green sidebar on desktop: logo, Chat / Saved / Market insights, New chat, the chat list, the user.
 // On phones it becomes a top bar; the chat list opens in a dialog.
 
-import { BookmarkIcon, ChevronsUpDownIcon, LogOutIcon, MessageSquareIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
+import { BarChart3Icon, BookmarkIcon, ChevronsUpDownIcon, LogOutIcon, MessageSquareIcon, MessagesSquareIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/chat", label: "Chat", icon: MessageSquareIcon },
   { href: "/saved", label: "Saved flats", icon: BookmarkIcon },
+  { href: "/insights", label: "Market insights", icon: BarChart3Icon },
 ];
 
 /** "Bhushan Bowlekar" -> "BB" */

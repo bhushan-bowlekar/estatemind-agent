@@ -68,6 +68,13 @@ class FakeML:
                    for i in range(2, 4)]
         return {"mode": "static", "matches": 42, "input": FLAT, "similar": similar}
 
+    def flats(self, ids):
+        """Ids cardid1..cardid99 exist (made from FLAT); others are missing."""
+        self.calls.append({"flats": ids})
+        ok = [i for i in ids if i.removeprefix("cardid").isdigit() and int(i.removeprefix("cardid")) < 100]
+        flats = [{**FLAT, "id": i, "price": round(1 + int(i[6:]) / 10, 2)} for i in ok]
+        return {"flats": flats, "missing": [i for i in ids if i not in ok]}
+
     def estimate(self, city, location, bed, area, **details):
         self.calls.append({"estimate": dict(city=city, location=location, bed=bed, area=area, **details)})
         if location == "nowhere":

@@ -63,11 +63,16 @@ export function flatName(f: Named): string {
 }
 
 /**
- * Hide flat ids on screen: "Analyze X (id cardid123)" -> "Analyze X".
+ * Hide flat ids on screen: "Analyze X (id cardid123)" -> "Analyze X", and
+ * "... (ids in order, cheapest: cardid1, cardid2; ...)" -> "..." (market insights questions).
  * The ids stay in the messages (the agent's tools need them); people do not.
  */
 export function hideIds(text: string): string {
-  return text.replace(/\s*\(\s*id[:\s]*cardid\d+\s*\)/gi, "").replace(/\bcardid\d+\b/gi, "").trim();
+  return text
+    .replace(/\s*\(\s*ids?\b[^()]*cardid\d+[^()]*\)/gi, "")
+    .replace(/\s*\(\s*ids\b[^()]*$/i, "") // a chat title cut off inside the brackets
+    .replace(/\bcardid\d+\b/gi, "")
+    .trim();
 }
 
 export { isNum };
