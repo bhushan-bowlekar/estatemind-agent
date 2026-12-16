@@ -53,7 +53,7 @@ Each tool returns two things: a **short text for the LLM** (fewer tokens, lower 
 ## Keeping the AI honest
 LLMs are good with words but unreliable with numbers, so the AI is never allowed to invent flats or prices.
 
-- **All numbers come from code**: the verdict (outside the ±18% range = over/underpriced), rent, yield and comparison winners are computed in `src/analysis.py`.
+- **All numbers come from code**: the verdict (outside the model's likely price range, about ±17%, = over/underpriced), rent, yield and comparison winners are computed in `src/analysis.py`.
 - **Cheapest / largest / lowest ₹ per sqft** are computed in Python and given to the LLM. Before this, the AI once called a ₹1.08 Cr flat "the cheapest" when a ₹58 L flat was in the list.
 - **Picked flats are always shown**: if a message carries flat IDs, a graph step calls `show_flats` before the LLM, so it cannot search for different flats instead.
 - **Prompt rules**: answer only from tool results, never judge a price without a tool, never show internal IDs.
