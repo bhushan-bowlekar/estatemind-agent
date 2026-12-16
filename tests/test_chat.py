@@ -126,3 +126,12 @@ def test_failed_llm_leaves_no_empty_chat(make_client):
     headers = login(client)
     assert client.post("/chat", headers=headers, json={"message": "hi"}).status_code == 502
     assert client.get("/threads", headers=headers).json() == []
+
+
+def test_new_chat_can_have_a_title(make_client, fake_ml):
+    client = make_client([AIMessage("one"), AIMessage("two")])
+    h = login(client)
+    tid = client.post("/chat", headers=h, json={"message": "long question from a chart", "title": "Market insights"}).json()["thread_id"]
+    client.post("/chat", headers=h, json={"message": "next one", "thread_id": tid, "title": "ignored"})
+    titles = [t["title"] for t in client.get("/threads", headers=h).json()]
+    assert titles == ["Market insights"]

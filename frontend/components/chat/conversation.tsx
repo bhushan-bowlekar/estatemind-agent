@@ -8,6 +8,7 @@
 //   - new chat: the first answer creates the thread; the page then moves to /chat?thread=<id>
 //   - failed answer (e.g. 502): the question is taken back and shown with a Retry button
 //   - autoAsk (from /chat?ask=..., e.g. the saved page's Analyze button): sent once on open
+//     (in an existing chat, once its messages have loaded)
 
 import {
   AlertCircleIcon,
@@ -48,6 +49,7 @@ type Props = {
   title: string; // shown in the header
   initialMessages: Message[] | null; // given when the page already has them (just created)
   autoAsk?: string | null; // question to send as soon as the chat opens
+  newChatTitle?: string | null; // name for the chat the first answer creates
   onAutoAsked?: () => void; // e.g. remove ?ask= from the URL so a reload does not ask again
   savedIds: Set<string>;
   onToggleSave: (p: Property) => void;
@@ -65,6 +67,7 @@ export function Conversation({
   title,
   initialMessages,
   autoAsk,
+  newChatTitle,
   onAutoAsked,
   savedIds,
   onToggleSave,
@@ -105,10 +108,10 @@ export function Conversation({
     send(text);
   });
   useEffect(() => {
-    if (!autoAsk || autoAsked.current) return;
+    if (!autoAsk || autoAsked.current || loading) return;
     autoAsked.current = true;
     askNow(autoAsk);
-  }, [autoAsk]);
+  }, [autoAsk, loading]);
 
   // keep the newest message in view
   useEffect(() => {
@@ -122,7 +125,7 @@ export function Conversation({
     setMessages(asked);
     setBusy(true);
     try {
-      const r = await api.chat(text, threadId);
+      const r = await api.chat(text, threadId, threadId ? null : newChatTitle);
       const answer: Message = {
         role: "assistant",
         text: r.answer,

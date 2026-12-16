@@ -3,6 +3,8 @@
 // /chat               -> new chat
 // /chat?thread=<id>   -> that chat (so a reload or a shared tab reopens it)
 // /chat?ask=<text>    -> new chat that asks <text> right away (used by the saved page)
+// /chat?thread=<id>&ask=<text> -> asks <text> in that chat (the Market insights chat)
+// &title=<name>&from=insights  -> name the new chat and remember it as the insights chat
 //
 // Holds which flats are saved. The chat list is in lib/threads.tsx (shown in the
 // sidebar); the conversation itself is in components/chat/conversation.tsx.
@@ -15,18 +17,22 @@ import { Conversation } from "@/components/chat/conversation";
 import { Spinner } from "@/components/spinner";
 import { ApiError, api } from "@/lib/api";
 import { hideIds } from "@/lib/format";
+import { insightsChat } from "@/lib/insights-chat";
 import { useThreads } from "@/lib/threads";
 import type { Message, Property } from "@/lib/types";
 
 function ChatPage() {
   const params = useSearchParams();
   const threadId = params.get("thread");
-  const ask = threadId ? null : params.get("ask");
+  const ask = params.get("ask");
+  const newTitle = params.get("title");
   const router = useRouter();
   const { threads, reload } = useThreads();
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   // messages of a chat that was just created, so it is not loaded again after the URL changes
   const [fresh, setFresh] = useState<{ id: string; messages: Message[] } | null>(null);
+  // the chat about to be created was started from Market insights (remember it there)
+  const [fromInsights, setFromInsights] = useState(() => params.get("from") === "insights");
 
   useEffect(() => {
     let cancelled = false;
@@ -70,11 +76,16 @@ function ChatPage() {
       title={title}
       initialMessages={initial}
       autoAsk={ask}
-      onAutoAsked={() => router.replace("/chat")}
+      newChatTitle={newTitle}
+      onAutoAsked={() => router.replace(threadId ? `/chat?thread=${threadId}` : "/chat")}
       savedIds={savedIds}
       onToggleSave={toggleSave}
       onCreated={(id, messages) => {
         setFresh({ id, messages });
+        if (fromInsights) {
+          insightsChat.set(id);
+          setFromInsights(false);
+        }
         router.replace(`/chat?thread=${id}`);
       }}
       onAnswered={reload}

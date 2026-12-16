@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth";
+import { insightsChat } from "@/lib/insights-chat";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
@@ -143,7 +144,7 @@ export function AppNav() {
 
       <Button
         className="bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-sm hover:bg-sidebar-primary/90 max-md:size-8 max-md:px-0"
-        render={<Link href="/chat" aria-label="New chat" />}
+        render={<Link href="/chat" aria-label="New chat" onClick={() => insightsChat.clear()} />}
         nativeButton={false}
       >
         <PlusIcon />

@@ -13,6 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { toast } from "sonner";
 
 import { ApiError, api } from "@/lib/api";
+import { insightsChat } from "@/lib/insights-chat";
 import type { Thread } from "@/lib/types";
 
 type ThreadsValue = {
@@ -64,6 +65,7 @@ export function ThreadsProvider({ children }: { children: React.ReactNode }) {
   const remove = useCallback(async (id: string) => {
     try {
       await api.deleteThread(id);
+      insightsChat.clear(id); // the next chart click starts a new Market insights chat
       setThreads((list) => list?.filter((x) => x.id !== id) ?? null);
       toast.success("Chat deleted");
     } catch (err) {
