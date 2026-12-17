@@ -52,7 +52,7 @@ FLAT = {
 ESTIMATE = {"city": "thane", "location": "pokhran road", "price": 1.2, "low": 1.0, "high": 1.4,
             "price_per_sqft": 18898, "local_price_per_sqft": 20000, "vs_local_pct": -5.5,
             "vs_local_text": "6% cheaper per sqft than usual here", "compared_listings": 40,
-            "compared_same_bhk": True, "typical_error_pct": 17.9}
+            "compared_same_bhk": True, "typical_error_pct": 16.8}
 
 
 class FakeML:
