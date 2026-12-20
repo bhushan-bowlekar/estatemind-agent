@@ -31,14 +31,17 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 def hash_password(password: str) -> str:
+    """Password -> bcrypt hash (stored instead of the password)."""
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(password: str, password_hash: str) -> bool:
+    """True if the password matches the bcrypt hash."""
     return bcrypt.checkpw(password.encode(), password_hash.encode())
 
 
 def _secret(settings: Settings) -> str:
+    """JWT_SECRET, or a random secret made at startup (logins then end when the server restarts)."""
     if settings.jwt_secret:
         return settings.jwt_secret
     logger.warning("JWT_SECRET not set: using a random secret (logins end on restart)")
@@ -46,6 +49,7 @@ def _secret(settings: Settings) -> str:
 
 
 def create_token(user_id: int, settings: Settings) -> str:
+    """Signed login token (JWT) for the user, valid for JWT_EXPIRE_DAYS days."""
     expires = datetime.now(timezone.utc) + timedelta(days=settings.jwt_expire_days)
     return jwt.encode({"sub": str(user_id), "exp": expires}, _secret(settings), algorithm=ALGORITHM)
 
@@ -55,6 +59,7 @@ def get_current_user(
     creds: HTTPAuthorizationCredentials = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User:
+    """FastAPI dependency: the user from the 'Authorization: Bearer <token>' header; 401 'Please log in' if it is missing, invalid, expired or the user is gone."""
     unauthorized = HTTPException(status_code=401, detail="Please log in", headers={"WWW-Authenticate": "Bearer"})
     if creds is None:
         raise unauthorized

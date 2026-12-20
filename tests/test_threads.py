@@ -10,11 +10,13 @@ from tests.conftest import login, tool_call
 
 
 def chat(client, headers, message, thread_id=None):
+    """POST /chat with this message (and thread); returns the reply JSON."""
     body = {"message": message, **({"thread_id": thread_id} if thread_id else {})}
     return client.post("/chat", headers=headers, json=body).json()
 
 
 def test_list_newest_first(make_client, fake_ml):
+    """Test that chats are listed most recently used first, titled with their first message."""
     client = make_client([AIMessage("a"), AIMessage("b"), AIMessage("c")])
     h = login(client)
     first = chat(client, h, "2 BHK in Thane")["thread_id"]
@@ -26,6 +28,7 @@ def test_list_newest_first(make_client, fake_ml):
 
 
 def test_open_thread_shows_messages_and_cards(make_client, fake_ml):
+    """Test that opening a chat returns every user / assistant message, with the search cards on the answer that found them."""
     client = make_client([tool_call("search_properties", {"city": "thane"}), AIMessage("Found 42 flats."),
                           AIMessage("You're welcome!")])
     h = login(client)
@@ -42,6 +45,7 @@ def test_open_thread_shows_messages_and_cards(make_client, fake_ml):
 
 
 def test_rename(make_client, fake_ml):
+    """Test that renaming a chat changes its title in the list."""
     client = make_client([AIMessage("a")])
     h = login(client)
     tid = chat(client, h, "hi")["thread_id"]
@@ -51,6 +55,7 @@ def test_rename(make_client, fake_ml):
 
 
 def test_delete_removes_chat_and_messages(make_client, fake_ml):
+    """Test that deleting a chat removes it from the list, makes it 404 and deletes its messages from memory."""
     client = make_client([AIMessage("a")])
     h = login(client)
     tid = chat(client, h, "hi")["thread_id"]
@@ -62,6 +67,7 @@ def test_delete_removes_chat_and_messages(make_client, fake_ml):
 
 
 def test_other_users_cannot_see_or_change(make_client, fake_ml):
+    """Test that another user cannot list, open, rename or delete Asha's chat (404), and it stays for Asha."""
     client = make_client([AIMessage("a")])
     tid = chat(client, login(client), "my private search")["thread_id"]
     ravi = login(client, "ravi@example.com")
@@ -73,4 +79,5 @@ def test_other_users_cannot_see_or_change(make_client, fake_ml):
 
 
 def test_threads_need_login(make_client):
+    """Test that GET /threads without login gives 401."""
     assert make_client().get("/threads").status_code == 401

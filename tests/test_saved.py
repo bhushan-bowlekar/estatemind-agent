@@ -8,6 +8,7 @@ from tests.conftest import FLAT, login
 
 
 def test_save_list_unsave(make_client):
+    """Test saving 2 flats, listing them newest first, and removing one."""
     client = make_client()
     h = login(client)
     r = client.post("/saved", headers=h, json={"property": FLAT})
@@ -23,6 +24,7 @@ def test_save_list_unsave(make_client):
 
 
 def test_saving_twice_keeps_one(make_client):
+    """Test that saving the same flat twice keeps one copy."""
     client = make_client()
     h = login(client)
     client.post("/saved", headers=h, json={"property": FLAT})
@@ -31,17 +33,20 @@ def test_saving_twice_keeps_one(make_client):
 
 
 def test_unsave_unknown_is_404(make_client):
+    """Test that removing a flat that is not saved gives 404."""
     client = make_client()
     assert client.delete("/saved/nope", headers=login(client)).status_code == 404
 
 
 def test_property_needs_id(make_client):
+    """Test that saving a property without an id gives 422."""
     client = make_client()
     h = login(client)
     assert client.post("/saved", headers=h, json={"property": {"price": 1.2}}).status_code == 422
 
 
 def test_saved_is_per_user(make_client):
+    """Test that each user only sees and removes their own saved flats, and two users can save the same flat."""
     client = make_client()
     client.post("/saved", headers=login(client), json={"property": FLAT})
     ravi = login(client, "ravi@example.com")
@@ -53,4 +58,5 @@ def test_saved_is_per_user(make_client):
 
 
 def test_saved_needs_login(make_client):
+    """Test that GET /saved without login gives 401."""
     assert make_client().get("/saved").status_code == 401

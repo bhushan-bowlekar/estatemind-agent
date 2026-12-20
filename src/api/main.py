@@ -33,6 +33,7 @@ from src.ratelimit import RateLimiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Startup / shutdown: build the agent with the real LLM and chat memory (unless a test already set app.state.graph), and close the memory's connections on shutdown."""
     with ExitStack() as stack:  # closes the checkpointer's connections on shutdown
         if getattr(app.state, "graph", None) is None:  # tests set their own graph
             saver = stack.enter_context(open_checkpointer(app.state.settings))
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app(settings: Settings = None) -> FastAPI:
+    """Build the FastAPI app: settings, database, chat rate limiter, CORS for the website and all routers."""
     s = settings or get_settings()
     app = FastAPI(title="EstateMind Agent", lifespan=lifespan)
     app.state.settings = s
@@ -58,6 +60,7 @@ def create_app(settings: Settings = None) -> FastAPI:
 
     @app.get("/health")
     def health():
+        """Health check: {'status': 'ok', 'llm_provider': ...}."""
         return {"status": "ok", "llm_provider": s.llm_provider}
 
     for router in (auth_router, chat_router, threads_router, saved_router, reports_router):

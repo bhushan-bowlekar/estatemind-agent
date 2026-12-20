@@ -19,10 +19,12 @@ from src.db import Base
 
 
 def now() -> datetime:
+    """Current time in UTC (default for created_at / updated_at)."""
     return datetime.now(timezone.utc)
 
 
 class User(Base):
+    """An account: email (unique), name and bcrypt password hash."""
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -33,6 +35,7 @@ class User(Base):
 
 
 class Thread(Base):
+    """One chat of a user (its messages are in the agent's memory, under the same id)."""
     __tablename__ = "threads"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -43,6 +46,7 @@ class Thread(Base):
 
 
 class SavedProperty(Base):
+    """A property card a user saved (one per user and property id)."""
     __tablename__ = "saved_properties"
     __table_args__ = (UniqueConstraint("user_id", "property_id"),)
 

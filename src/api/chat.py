@@ -33,12 +33,14 @@ router = APIRouter(tags=["chat"])
 
 
 class ChatRequest(BaseModel):
+    """Body of POST /chat: the message, the chat to continue (thread_id) and an optional title for a new chat."""
     message: str = Field(min_length=1, max_length=2000)
     thread_id: Optional[str] = None
     title: Optional[str] = Field(default=None, max_length=100)  # name for a new chat
 
 
 class ChatResponse(BaseModel):
+    """Reply of POST /chat: the answer plus what the tools found this turn (cards, filters, estimate, analysis, comparison)."""
     thread_id: str
     answer: str
     properties: list[dict] = []
@@ -57,6 +59,12 @@ def _this_turn(messages: list) -> list:
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest, request: Request,
          user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    Send a message to the agent and return its answer.
+    means 1. rate limit per user (429 with Retry-After), 2. continue the user's chat (404 if not theirs) or start a new one,
+    3. run the agent with the user's saved flats in the config, 4. save the chat only if the LLM worked (502 if it failed),
+    5. return the answer and what the tools found in this turn.
+    """
     wait = request.app.state.chat_limiter.check(str(user.id))
     if wait:
         minutes = math.ceil(wait / 60)

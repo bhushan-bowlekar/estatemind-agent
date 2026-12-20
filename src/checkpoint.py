@@ -23,6 +23,11 @@ from src.db import psycopg_url
 
 @contextmanager
 def open_checkpointer(settings: Settings):
+    """
+    Open the agent's chat memory (LangGraph checkpointer) and close it when done.
+    means Postgres DATABASE_URL -> PostgresSaver on a small connection pool (creates its tables);
+    otherwise -> SqliteSaver in CHECKPOINT_DB (data/checkpoints.db).
+    """
     if settings.is_postgres:
         # imported here so local SQLite use does not need psycopg
         from langgraph.checkpoint.postgres import PostgresSaver

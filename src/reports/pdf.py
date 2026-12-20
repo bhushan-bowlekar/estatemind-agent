@@ -67,33 +67,40 @@ def summary_paragraphs(summary: str) -> list:
 
 
 def cr(v) -> str:
+    """1.5 -> '1.50 Cr'; '-' if not a number."""
     return f"{v:.2f} Cr" if isinstance(v, (int, float)) else "-"
 
 
 def rs(v) -> str:
+    """23500 -> 'Rs 23,500'; '-' if not a number."""
     return f"Rs {v:,.0f}" if isinstance(v, (int, float)) else "-"
 
 
 def pct(v, sign=True) -> str:
+    """25 -> '+25.0%' (sign=False: '25.00%'); '-' if not a number."""
     return (f"{v:+.1f}%" if sign else f"{v:.2f}%") if isinstance(v, (int, float)) else "-"
 
 
 def num(v) -> str:
+    """12500 -> '12,500' (no decimals); '-' if not a number."""
     return f"{v:,.0f}" if isinstance(v, (int, float)) else "-"
 
 
 def flat_name(a: dict, n: Optional[int] = None) -> str:
+    """Project name in Title Case, else 'Flat n', else 'This flat' (cleaned for the PDF font)."""
     name = a.get("project_name") or (f"Flat {n}" if n else "This flat")
     return clean(str(name).title())
 
 
 def rent_text(a: dict) -> str:
+    """'Rs 23,500 - 38,100' from rent_min / rent_max; '-' if there is no rent data."""
     if a.get("rent_min") is None:
         return "-"
     return f"Rs {a['rent_min']:,.0f} - {a['rent_max']:,.0f}"
 
 
 def _build(story: list) -> bytes:
+    """Render the story (list of PDF parts) to A4 PDF bytes, adding the disclaimer and the date at the end."""
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
                             topMargin=16 * mm, bottomMargin=16 * mm, title="EstateMind report")
@@ -104,6 +111,7 @@ def _build(story: list) -> bytes:
 
 
 def _table(rows: list, col_widths: list, highlight: list = ()) -> Table:
+    """PDF table from rows of text (first column grey); highlight = [(row, col)] cells shown green."""
     t = Table([[Paragraph(clean(c), BODY) if not isinstance(c, Paragraph) else c for c in r] for r in rows],
               colWidths=col_widths)
     style = [("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),

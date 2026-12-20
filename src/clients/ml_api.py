@@ -30,12 +30,15 @@ class UnknownLocation(Exception):
     """/estimate has no listings for that location; .suggestions lists close names."""
 
     def __init__(self, message: str, suggestions: list):
+        """message: error text; suggestions: close location names from /estimate."""
         super().__init__(message)
         self.suggestions = suggestions
 
 
 class MLApiClient:
+    """HTTP client for the ML API (rebuild_estatemind_copilot): /recommend, /flats and /estimate."""
     def __init__(self, base_url: str = None, timeout: float = None, transport: httpx.BaseTransport = None):
+        """base_url / timeout default to ML_API_URL / ML_API_TIMEOUT; tests pass a fake transport."""
         s = get_settings()
         self.http = httpx.Client(
             base_url=base_url or s.ml_api_url,
@@ -44,6 +47,10 @@ class MLApiClient:
         )
 
     def _post(self, path: str, body: dict, retries: int = 1) -> httpx.Response:
+        """
+        POST json to the ML API, retrying once (by default) when it cannot be reached or returns 5xx.
+        means eg: 502 then 200 -> returns the 200; not reachable twice -> MLApiError; 4xx is returned as is (the caller decides).
+        """
         for attempt in range(retries + 1):
             try:
                 r = self.http.post(path, json=body)

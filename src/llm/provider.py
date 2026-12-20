@@ -30,9 +30,11 @@ class _LogFallback(BaseCallbackHandler):
     """Logs each time the fallback model is used (so it shows up in the Render logs)."""
 
     def __init__(self, primary: str, fallback: str):
+        """primary / fallback: model names, used in the log message."""
         self.text = f"{primary} unavailable (rate limit or server error); answering with {fallback}"
 
     def on_chat_model_start(self, serialized, messages, **kwargs):
+        """Called when the fallback model starts: log a warning."""
         log.warning(self.text)
 
 
@@ -45,6 +47,11 @@ def groq_errors() -> tuple[type[Exception], ...]:
 
 
 def get_llm(settings: Settings = None) -> BaseChatModel | Runnable:
+    """
+    The chat model chosen by LLM_PROVIDER (see the file header).
+    means claude -> ChatAnthropic(CLAUDE_MODEL); groq -> ChatGroq(GROQ_MODEL), with GROQ_FALLBACK_MODEL used on a rate limit
+    or server error (unless the fallback is empty or the same model). Unknown provider -> ValueError.
+    """
     s = settings or get_settings()
 
     if s.llm_provider == "claude":
