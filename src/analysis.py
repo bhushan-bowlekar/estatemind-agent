@@ -20,6 +20,7 @@ VALID_FURNISH = {"unfurnished", "semi-furnished", "furnished"}
 
 
 def _num(value) -> Optional[float]:
+    """Text or number -> positive float; None for missing, NaN, 0, negative or non-numbers (eg: '635' -> 635.0, 0 -> None)."""
     try:
         v = float(value)
     except (TypeError, ValueError):

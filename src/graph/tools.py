@@ -52,6 +52,7 @@ def _short(flat: dict, n: Optional[int] = None) -> dict:
 
 
 def _num(flat: dict, field: str) -> Optional[float]:
+    """flat[field] if it is a positive number, else None."""
     v = flat.get(field)
     return float(v) if isinstance(v, (int, float)) and v > 0 else None
 
@@ -194,6 +195,7 @@ def find_flats(ids: list[str], state: dict, config: Optional[RunnableConfig] = N
 
 
 def _analyze(flat: dict) -> dict:
+    """Analysis of one flat: price estimate from the ML API (None if key details are missing or the location is unknown) + analyze()."""
     fields = estimate_input(flat)
     try:
         est = get_ml_client().estimate(**fields) if fields else None

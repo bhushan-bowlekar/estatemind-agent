@@ -20,6 +20,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
 class Base(DeclarativeBase):
+    """Base class for the database tables (src/tables.py)."""
     pass
 
 
@@ -34,6 +35,7 @@ def psycopg_url(url: str) -> str:
 
 
 def make_session_factory(url: str) -> sessionmaker:
+    """Create the database engine and tables and return a session maker (SQLite: folder created; Postgres: connections checked before use)."""
     if url.startswith("sqlite:///"):
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
         # FastAPI uses several threads
@@ -49,6 +51,7 @@ def make_session_factory(url: str) -> sessionmaker:
 
 
 def get_db(request: Request):
+    """FastAPI dependency: one database session per request, closed afterwards."""
     db: Session = request.app.state.SessionLocal()
     try:
         yield db

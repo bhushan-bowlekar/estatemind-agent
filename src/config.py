@@ -20,6 +20,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """App settings, read from environment variables / .env (eg: LLM_PROVIDER, DATABASE_URL, JWT_SECRET)."""
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # ---------- LLM ----------
@@ -61,16 +62,19 @@ class Settings(BaseSettings):
     @field_validator("cors_origins", mode="before")
     @classmethod
     def split_origins(cls, v):
+        """CORS_ORIGINS text -> list without trailing '/' (eg: 'https://a.app/, http://localhost:3000' -> ['https://a.app', 'http://localhost:3000'])."""
         if isinstance(v, str):
             return [o.strip().rstrip("/") for o in v.split(",") if o.strip()]
         return v
 
     @property
     def is_postgres(self) -> bool:
+        """True when DATABASE_URL is Postgres (postgres:// or postgresql...)."""
         return self.database_url.startswith(("postgres://", "postgresql"))
 
     @model_validator(mode="after")
     def production_needs_secret(self):
+        """With Postgres (deployed), require a JWT_SECRET of 32+ characters; a random one would log everyone out on each restart."""
         # Postgres = deployed: a random secret would log everyone out on each restart
         if self.is_postgres and len(self.jwt_secret or "") < 32:
             raise ValueError("JWT_SECRET (32+ characters) is required when DATABASE_URL is Postgres")
@@ -79,4 +83,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
+    """Settings, read once and cached."""
     return Settings()

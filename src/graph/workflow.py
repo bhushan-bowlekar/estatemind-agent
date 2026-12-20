@@ -41,17 +41,25 @@ def picked_ids(text: str) -> list[str]:
 
 
 def build_graph(llm: BaseChatModel, tools: list = TOOLS, checkpointer=None):
+    """
+    Build the LangGraph agent (see the file header).
+    means START -> picked (the message lists flat ids) or agent; agent -> tools when the LLM asks for one, else END; tools -> agent.
+    Chat memory: the given checkpointer, or in memory.
+    """
     llm_with_tools = llm.bind_tools(tools)
 
     def agent(state: MessagesState):
+        """Call the LLM with the system prompt and the conversation; its reply is an answer or a tool call."""
         reply = llm_with_tools.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
         return {"messages": [reply]}
 
     def start(state: MessagesState) -> str:
+        """First step: 'picked' if the user's message lists flat ids, else 'agent'."""
         last = state["messages"][-1]
         return "picked" if isinstance(last, HumanMessage) and picked_ids(last.text) else "agent"
 
     def picked(state: MessagesState):
+        """Ask for show_flats with the ids from the message, without the LLM (so it cannot swap the flats)."""
         ids = picked_ids(state["messages"][-1].text)
         call = {"name": "show_flats", "args": {"property_ids": ids}, "id": f"picked_{uuid.uuid4().hex[:12]}"}
         return {"messages": [AIMessage(content="", tool_calls=[call])]}

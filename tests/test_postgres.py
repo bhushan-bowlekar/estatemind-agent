@@ -32,6 +32,7 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def settings():
+    """Settings for the test Postgres database, emptied first (drops and recreates the public schema)."""
     with psycopg.connect(psycopg_url(PG), autocommit=True) as conn:  # start from an empty database
         conn.execute("DROP SCHEMA public CASCADE")
         conn.execute("CREATE SCHEMA public")
@@ -39,12 +40,14 @@ def settings():
 
 
 def client_with(settings, saver, replies):
+    """TestClient using this Postgres database, chat memory (saver) and a FakeLLM with these replies."""
     app = create_app(settings)
     app.state.graph = build_graph(FakeLLM(replies=list(replies), seen=[]), checkpointer=saver)
     return TestClient(app)
 
 
 def test_full_flow_on_postgres(settings, fake_ml):
+    """Test the full flow on Postgres: sign up, chat with a search, list and open the chat, save a flat."""
     with open_checkpointer(settings) as saver:
         client = client_with(settings, saver, [
             tool_call("search_properties", {"city": "thane"}), AIMessage("Found 3 flats."),
@@ -63,6 +66,11 @@ def test_full_flow_on_postgres(settings, fake_ml):
 
 
 def test_chat_memory_survives_a_restart(settings, fake_ml):
+    """
+    Test that chat memory survives a restart.
+    means chat once, close the connection pool, open a new one with a new graph and continue the chat:
+    both user messages are still there.
+    """
     with open_checkpointer(settings) as saver:  # first server run
         client = client_with(settings, saver, [AIMessage("Hello Asha.")])
         h = login(client)
@@ -79,6 +87,7 @@ def test_chat_memory_survives_a_restart(settings, fake_ml):
 
 
 def test_deleting_a_chat_deletes_its_memory(settings, fake_ml):
+    """Test that deleting a chat also deletes its messages from the Postgres chat memory."""
     with open_checkpointer(settings) as saver:
         client = client_with(settings, saver, [AIMessage("hi")])
         h = login(client)

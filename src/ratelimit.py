@@ -16,7 +16,12 @@ from collections import defaultdict, deque
 
 
 class RateLimiter:
+    """
+    At most `limit` requests per `window_s` seconds for each key (here: each user).
+    means eg: limit 2, window 60 s -> 2 requests pass, the 3rd gets 'wait 60 s'; requests older than the window are forgotten.
+    """
     def __init__(self, limit: int, window_s: float, clock=time.monotonic):
+        """limit: requests per window (0 = no limit); window_s: window length in seconds; clock: time source (tests pass a fake one)."""
         self.limit = limit  # 0 = no limit
         self.window_s = window_s
         self.clock = clock  # tests pass a fake clock

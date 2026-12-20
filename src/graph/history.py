@@ -15,6 +15,7 @@ RESULT_KEYS = ["estimate", "analysis", "comparison"]
 
 
 def empty_results() -> dict:
+    """Empty turn results: no properties, no filters, and None for estimate / analysis / comparison."""
     return {"properties": [], "filters": {}, **{k: None for k in RESULT_KEYS}}
 
 

@@ -30,6 +30,10 @@ BUILDERS = {"analysis": analysis_pdf, "comparison": comparison_pdf}
 @router.get("/threads/{thread_id}/report")
 def report(thread_id: str, request: Request, kind: Literal["analysis", "comparison"],
            user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    Download a PDF of the latest analysis or comparison in one of the user's chats.
+    means kind='analysis' or 'comparison'; 404 if the chat is not the user's or has none yet; the PDF includes the assistant's answer text.
+    """
     thread = _own_thread(thread_id, user, db)
     state = request.app.state.graph.get_state({"configurable": {"thread_id": thread.id}})
     answers = [m for m in to_history(state.values.get("messages", [])) if m.get(kind)]

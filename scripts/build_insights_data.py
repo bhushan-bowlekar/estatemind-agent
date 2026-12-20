@@ -74,6 +74,12 @@ def station(base: str, hub: str) -> int:
 
 
 def build(csv_path: str) -> dict:
+    """
+    Read the cleaned recommender CSV and return the compact data for frontend/public/insights/flats.json.
+    means Drops repeated ids, unknown cities and impossible numbers (area outside 150-6000 sqft, Rs/sqft outside 1,500-150,000,
+    no price or BHK), then turns each flat into one short list (see the file header); locations and projects are stored once
+    and referred to by index. eg: 'thane west' -> area 'thane', side 2 (West).
+    """
     rows, seen = [], set()
     with open(csv_path, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):

@@ -29,17 +29,21 @@ class FakeLLM(BaseChatModel):
 
     @property
     def _llm_type(self) -> str:
+        """Name of this fake model type (needed by LangChain)."""
         return "fake"
 
     def bind_tools(self, tools, **kwargs):
+        """Tools are ignored: the scripted replies already contain the tool calls."""
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        """Record the messages sent and return the next scripted reply (no replies left -> error)."""
         self.seen.append(messages)
         return ChatResult(generations=[ChatGeneration(message=self.replies.pop(0))])
 
 
 def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
+    """AIMessage in which the LLM asks for one tool call (eg: tool_call('search_properties', {'city': 'thane'}))."""
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
 
 
@@ -56,11 +60,14 @@ ESTIMATE = {"city": "thane", "location": "pokhran road", "price": 1.2, "low": 1.
 
 
 class FakeML:
+    """Fake ML API client with canned results; records every call in .calls."""
     def __init__(self, result="default"):
+        """result: what recommend() returns; 'default' = FLAT + 2 similar flats (cardid2, cardid3)."""
         self.calls = []
         self.result = result
 
     def recommend(self, **filters):
+        """Record the filters; return self.result, or by default FLAT plus 2 similar flats (42 matches)."""
         self.calls.append(filters)
         if self.result != "default":
             return self.result
@@ -76,6 +83,7 @@ class FakeML:
         return {"flats": flats, "missing": [i for i in ids if i not in ok]}
 
     def estimate(self, city, location, bed, area, **details):
+        """Record the call; location 'nowhere' -> UnknownLocation with 2 suggestions, else ESTIMATE."""
         self.calls.append({"estimate": dict(city=city, location=location, bed=bed, area=area, **details)})
         if location == "nowhere":
             raise UnknownLocation("No listings", ["nowhere east", "nowhere west"])
@@ -84,6 +92,7 @@ class FakeML:
 
 @pytest.fixture
 def fake_ml(monkeypatch):
+    """Use FakeML instead of the real ML API client in the tools; returns it so tests can check .calls."""
     ml = FakeML()
     monkeypatch.setattr(tools_module, "get_ml_client", lambda: ml)
     return ml
@@ -102,6 +111,7 @@ def make_client(tmp_path):
     """make_client(replies) -> TestClient (temp DB) whose agent uses a FakeLLM with those replies."""
 
     def _make(replies=()):
+        """TestClient with a new temp database and a FakeLLM playing these replies (client.llm = the fake)."""
         llm = FakeLLM(replies=list(replies), seen=[])
         settings = Settings(database_url=f"sqlite:///{tmp_path}/app.db", jwt_secret="test-secret-that-is-at-least-32-bytes", _env_file=None)
         app = create_app(settings)
